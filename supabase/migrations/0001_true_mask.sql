@@ -453,17 +453,18 @@ drop function if exists truemask.result_json(truemask.results, boolean, boolean)
 drop function if exists truemask.state(uuid);
 
 -- 이 참가자가 이번 판 모든 질문의 "남녀 섞임"을 볼 수 있는지 (GOLD MASK 또는 이번 판 1회권). 본인에게만 적용.
+-- 게임 중에는 아무것도 보여주지 않는다: 모든 질문이 끝난 최종 결과에서만.
 create or replace function truemask.has_pass(r truemask.rooms, p truemask.players) returns boolean
 language sql stable set search_path = truemask, pg_temp
-as $$ select r.mode = 'mixed' and r.phase <> 'lobby' and (p.lifetime or p.game_pass) $$;
+as $$ select r.mode = 'mixed' and r.phase = 'finished' and (p.lifetime or p.game_pass) $$;
 
 -- 이 참가자의 결제 칸 상태: none(안 보임) / open(살 수 있음) / blocked(회색으로 막힘)
--- 혼성 게임에서 결과가 나온 뒤(질문 결과 화면, 최종 결과)에만 열린다. 이미 다 볼 수 있는 사람에겐 안 보인다.
+-- 혼성 게임의 최종 결과에서만 열린다 (게임 중에는 팔지 않는다). 이미 다 볼 수 있는 사람에겐 안 보인다.
 create or replace function truemask.purchase_status(r truemask.rooms, p truemask.players) returns text
 language sql stable set search_path = truemask, pg_temp
 as $$
   select case
-    when r.mode <> 'mixed' or r.phase not in ('reveal', 'finished') or has_pass(r, p) then 'none'
+    when r.mode <> 'mixed' or r.phase <> 'finished' or has_pass(r, p) then 'none'
     -- 방에 남자나 여자가 1명뿐이면 그 사람 답이 드러날 수 있으므로 결제 자체를 막는다
     when lonely_gender(r) then 'blocked'
     else 'open'
@@ -487,7 +488,7 @@ $$;
 create or replace function truemask.sees(r truemask.rooms, p truemask.players, x truemask.results) returns boolean
 language sql stable set search_path = truemask, pg_temp
 as $$
-  select r.mode = 'mixed' and (
+  select r.mode = 'mixed' and r.phase = 'finished' and (
     has_pass(r, p) or exists (select 1 from peeks k where k.player_id = p.id and k.idx = x.idx)
   )
 $$;
@@ -661,7 +662,7 @@ drop function if exists public.tm_set_lifetime_on(uuid, uuid, boolean);
 drop function if exists public.tm_pick_gender(uuid, uuid, int);
 drop function if exists public.tm_ad_pick(uuid, uuid, text);
 
--- 결제·광고 공통 확인: 혼성 게임에서 결과가 나온 뒤, 한 성별이 1명뿐인 방이 아닐 때만
+-- 결제·광고 공통 확인: 혼성 게임의 최종 결과에서, 한 성별이 1명뿐인 방이 아닐 때만
 create or replace function truemask.assert_can_buy(r truemask.rooms, p truemask.players) returns void
 language plpgsql set search_path = truemask, pg_temp
 as $$
@@ -669,7 +670,7 @@ declare st text := purchase_status(r, p);
 begin
   if st = 'blocked' then perform fail('한 성별이 1명뿐이라 익명 보호를 위해 열 수 없어요.'); end if;
   if has_pass(r, p) then perform fail('이미 이번 판 전부 볼 수 있어요.'); end if;
-  if st <> 'open' then perform fail('혼성 게임에서 결과가 나온 뒤에 열 수 있어요.'); end if;
+  if st <> 'open' then perform fail('게임이 끝난 뒤 최종 결과에서 열 수 있어요.'); end if;
 end $$;
 
 -- 1회권: 산 사람 본인에게만 이번 판 모든 질문의 "남녀 섞임"을 보여준다.

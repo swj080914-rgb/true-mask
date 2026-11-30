@@ -10,8 +10,8 @@ export const PRICE = {
 };
 
 export const COPY = {
-  // ── 결과 숫자 아래: 남녀 섞임 ─────────────────────────────────
-  locked: '“예”에 남녀 둘 다 있을까? 🔒',
+  // ── 최종 결과의 질문마다: 남녀 섞임 (게임 중에는 안 나와요) ─────
+  locked: '“예”에 남녀 둘 다 있을까?',
   lockedTap: '눌러서 나만 보기',
   both: '“예”에 남녀 둘 다 있어요',
   one: '“예”는 한쪽 성별뿐이에요',
@@ -31,6 +31,15 @@ export const COPY = {
   sheetAppOnly: '결제는 트루 마스크 앱에서 할 수 있어요.',
   sheetClose: '닫기',
 
+  // ── 결제 확인 화면 (지금은 테스트 결제. 실제로는 앱스토어/플레이스토어 결제창이 떠요) ──
+  payTag: '테스트 결제',
+  payOneGameName: '이번 판 전부 보기',
+  payOneGameDesc: '이번 판 모든 질문의 “예”에 남녀가 섞였는지 나만 볼 수 있어요.',
+  payLifetimeName: 'GOLD MASK',
+  payLifetimeDesc: '앞으로 모든 혼성 게임에서 최종 결과를 나만 전부 볼 수 있어요. 광고도 사라져요.',
+  payConfirm: '결제하기',
+  payCancel: '취소',
+
   // ── 광고 화면 (지금은 테스트용 가짜 광고) ─────────────────────
   adTag: '광고',
   adTitle: '여기에 광고가 나와요',
@@ -42,7 +51,7 @@ export const COPY = {
   bannerMock: '배너 광고 자리',
 
   // ── 내가 열어 둔 상태 표시 (나에게만 보임) ────────────────────
-  myOneGame: '이번 판 전부 보는 중', // 앞에 흰 가면 그림이 붙어요
+  myLifetime: 'GOLD MASK 사용 중',
 
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
   homeLifetimeBody: '남녀 섞임 언제나 보기 (나만) + 광고 제거',

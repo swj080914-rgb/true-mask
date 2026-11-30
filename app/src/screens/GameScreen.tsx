@@ -3,10 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import type { QuestionResult, RoomState } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, MODE_LABEL, ModeIcon } from '../ui';
-import { PremiumCard } from './PremiumCard';
-import { GenderLine, usePeekFlow } from './GenderPeek';
 import { Reveal } from './Reveal';
-import { COPY } from '../copy';
 
 /** 투표 중 화면 + 결과 공개 화면 */
 export function GameScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
@@ -18,7 +15,6 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
 
   const progress = `${state.questionIndex + 1} / ${state.questionCount}`;
   const isLast = state.questionIndex + 1 >= state.questionCount;
-  const peek = usePeekFlow(game, state);
 
   return (
     <View style={s.wrap}>
@@ -37,7 +33,6 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
       <Card style={s.qCard}>
         <Text testID="question" style={s.question}>{state.currentQuestion}</Text>
       </Card>
-      <PremiumCard state={state} />
 
       {state.phase === 'voting' ? (
         <>
@@ -70,12 +65,6 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
           <ResultStage
             key={state.questionIndex}
             result={state.lastResult}
-            gender={
-              <>
-                <GenderLine testID="peek" result={state.lastResult} onPeek={() => peek.open(state.questionIndex)} />
-                {state.purchase === 'blocked' && <Text style={s.blocked}>{COPY.blocked}</Text>}
-              </>
-            }
             footer={
               isHost ? (
                 <Button testID="next" title={isLast ? '최종 결과 보기' : '다음 질문'} onPress={game.next} loading={game.busy} />
@@ -86,18 +75,17 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
           />
         )
       )}
-      {peek.ui}
     </View>
   );
 }
 
-/** 뜸 들이기 → 숫자 올라가기 → 최종 결과 + 남녀 섞임 줄 + 다음 버튼 */
-function ResultStage({ result, footer, gender }: { result: QuestionResult; footer: React.ReactNode; gender?: React.ReactNode }) {
+/** 뜸 들이기 → 숫자 올라가기 → 결과 + 다음 버튼. 남녀 섞임은 게임 중에 보여주지 않는다 (최종 결과에서만). */
+function ResultStage({ result, footer }: { result: QuestionResult; footer: React.ReactNode }) {
   const [revealed, setRevealed] = useState(false);
   if (!revealed) return <Reveal result={result} onDone={() => setRevealed(true)} />;
   return (
     <>
-      <ResultView result={result} action={gender} />
+      <ResultView result={result} />
       {footer}
     </>
   );
@@ -156,6 +144,5 @@ const s = StyleSheet.create({
   ofTotal: { color: C.sub, fontSize: 18 },
   bar: { height: 14, backgroundColor: C.inset, borderRadius: 7, alignSelf: 'stretch', marginTop: 14, overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 7 },
-  blocked: { color: C.sub, fontSize: 12, textAlign: 'center', marginTop: 12 },
   histQ: { color: C.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
 });
