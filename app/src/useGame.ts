@@ -28,16 +28,14 @@ export interface Game {
   updateSettings: (p: { mode?: Mode; questionCount?: number }) => void;
   /** 이 폰에 평생권이 있는지 */
   lifetime: boolean;
-  /** 1회권 구매 → 이번 판 성별 공개 */
+  /** 1회권 구매 → 나만 이번 판 전부 보기 */
   buyOneGame: () => Promise<boolean>;
-  /** 평생권 구매 (홈·최종 결과) → 방에 있으면 바로 적용 */
+  /** 평생권 구매 (홈·결과 화면) → 방에 있으면 바로 나에게 적용 */
   buyLifetime: () => Promise<boolean>;
   /** 구매 복원 → 평생권이 있으면 true */
   restoreLifetime: () => Promise<boolean>;
-  /** 평생권 성별 공개 켜기/끄기 (평생권을 가진 사람만) */
-  setLifetimeOn: (on: boolean) => void;
-  /** 방장이 광고를 끝까지 본 뒤, 고른 질문 하나의 성별 공개 (판마다 1번) */
-  adReveal: (idx: number, adToken: string) => Promise<boolean>;
+  /** 보상형 광고를 끝까지 본 뒤, 질문 하나를 나만 보기 */
+  peek: (idx: number, adToken: string) => Promise<boolean>;
   start: () => void;
   vote: (yes: boolean) => Promise<boolean>;
   forceReveal: () => void;
@@ -143,7 +141,7 @@ export function useGame(): Game {
     return r.ok;
   };
 
-  /** 평생권이 있으면 지금 방에 알린다 (그 방의 혼성 게임은 자동으로 성별 공개) */
+  /** 평생권이 있으면 지금 방에 알린다 (나에게만 혼성 게임의 남녀 섞임이 보인다. 다른 사람은 모름) */
   const claimLifetime = async () => {
     const a = auth();
     if (!a || !lifetimeRef.current) return;
@@ -252,7 +250,7 @@ export function useGame(): Game {
       void act('tm_update_settings', { p_mode: p.mode ?? null, p_question_count: p.questionCount ?? null }),
     lifetime,
     buyOneGame: async () => {
-      // 결제창을 띄우기 직전에 최신 상태를 확인: 이미 누가 열었거나 시간이 지났으면 결제하지 않는다
+      // 결제창을 띄우기 직전에 최신 상태를 확인: 이미 열려 있거나 막혔으면 결제하지 않는다
       await sync();
       if (stateRef.current?.purchase !== 'open') return false;
       const receipt = await purchases.buyOneGame();
@@ -274,12 +272,7 @@ export function useGame(): Game {
       }
       return v;
     },
-    setLifetimeOn: (on) => void act('tm_set_lifetime_on', { p_on: on }),
-    adReveal: async (idx, adToken) => {
-      // 광고를 이미 봤는데 못 고른 상태(중간에 앱이 꺼졌을 때 등)면 광고 확인은 건너뛴다
-      if (!(stateRef.current?.picksLeft ?? 0) && !(await act('tm_ad_pick', { p_ad: adToken }))) return false;
-      return act('tm_pick_gender', { p_idx: idx });
-    },
+    peek: (idx, adToken) => act('tm_peek', { p_idx: idx, p_ad: adToken }),
     start: () => void act('tm_start'),
     vote: (yes) => act('tm_vote', { p_yes: yes }),
     forceReveal: () => void act('tm_force_reveal'),

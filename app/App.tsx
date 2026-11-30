@@ -11,6 +11,8 @@ import { LobbyScreen } from './src/screens/LobbyScreen';
 import { GameScreen } from './src/screens/GameScreen';
 import { FinishedScreen } from './src/screens/FinishedScreen';
 import { Intro } from './src/Intro';
+import { BannerAd } from './src/BannerAd';
+import { ADS_AVAILABLE } from './src/purchases';
 
 // 폰트와 저장된 방 확인이 끝날 때까지 폰의 로딩 화면(스플래시)을 유지한다
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -38,6 +40,9 @@ export default function App() {
   else if (state.phase === 'finished') screen = <FinishedScreen game={game} state={state} isHost={isHost} />;
   else screen = <GameScreen game={game} state={state} isHost={isHost} />;
 
+  // 배너는 홈 · 대기실 · 최종 결과에만 (투표·결과 공개 중에는 없음). GOLD MASK면 광고 제거.
+  const showBanner = ready && ADS_AVAILABLE && !game.lifetime && (!state || state.phase === 'lobby' || state.phase === 'finished');
+
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.root}>
@@ -53,6 +58,7 @@ export default function App() {
             <View style={s.inner}>{screen}</View>
           </ScrollView>
         </KeyboardAvoidingView>
+        {showBanner && <BannerAd />}
         {game.error && (
           <Pressable testID="error" style={s.toast} onPress={game.clearError}>
             <Text style={s.toastText}>{game.error}</Text>
@@ -73,7 +79,7 @@ const s = StyleSheet.create({
   banner: { backgroundColor: C.accentDark, padding: 8 },
   bannerText: { color: C.text, textAlign: 'center', fontSize: 13 },
   toast: {
-    position: 'absolute', left: 16, right: 16, bottom: 24, backgroundColor: C.danger, borderRadius: 16, borderBottomWidth: 4, borderBottomColor: C.noDark,
+    position: 'absolute', left: 16, right: 16, bottom: 74, backgroundColor: C.danger, borderRadius: 16, borderBottomWidth: 4, borderBottomColor: C.noDark,
     padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10,
   },
   toastText: { color: '#fff', flex: 1, fontWeight: '600' },

@@ -6,22 +6,21 @@ import { ADS_AVAILABLE, PURCHASES_AVAILABLE } from '../purchases';
 import { COPY } from '../copy';
 
 /**
- * 최종 결과에서 잠긴 질문(또는 "전부 보기")을 누르면 아래에서 올라오는 선택창.
- * - 광고: 방장만, 판마다 1번, 질문을 눌러서 열었을 때만 (그 질문 하나를 연다)
- * - 1회권: 참가자 누구나 (이번 판 전부)
+ * 잠긴 질문(또는 "전부 보기")을 누르면 아래에서 올라오는 선택창. 무엇을 사든 산 사람 본인만 본다.
+ * - 광고: 누구나, 광고 1편 = 질문 1개 (질문을 눌러서 열었을 때만)
+ * - 1회권: 이번 판 전부 (지난 질문 + 앞으로 나올 질문)
  * - 평생권: 이미 가진 사람에겐 안 보임
  */
-export function PurchaseSheet({ game, state, isHost, questionIdx, onClose, onWatchAd }: {
+export function PurchaseSheet({ game, state, questionIdx, onClose, onWatchAd }: {
   game: Game;
   state: RoomState;
-  isHost: boolean;
   /** 누른 질문 번호. "전부 보기"로 열었으면 -1, 닫혀 있으면 null */
   questionIdx: number | null;
   onClose: () => void;
   onWatchAd: (idx: number) => void;
 }) {
   const visible = questionIdx !== null;
-  const canAd = isHost && ADS_AVAILABLE && state.adAvailable && questionIdx !== null && questionIdx >= 0;
+  const canAd = ADS_AVAILABLE && state.purchase === 'open' && questionIdx !== null && questionIdx >= 0;
   const buy = async (fn: () => Promise<boolean>) => {
     if (await fn()) onClose();
   };

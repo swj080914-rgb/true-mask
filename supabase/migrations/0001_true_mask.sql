@@ -24,7 +24,6 @@ create table if not exists truemask.rooms (
   code text not null unique,
   mode text not null check (mode in ('mixed', 'male', 'female')),
   question_count int not null check (question_count between 5 and 8),
-  premium boolean not null default false,
   phase text not null default 'lobby' check (phase in ('lobby', 'voting', 'reveal', 'finished')),
   questions text[] not null default '{}',
   question_index int not null default 0,
@@ -44,14 +43,15 @@ create table if not exists truemask.players (
   unique (room_id, nickname)
 );
 create index if not exists players_room_idx on truemask.players (room_id);
--- 평생권을 가진 사람이 있는 방에서 성별 공개를 쓸지. 평생권을 가진 사람이 켜고 끌 수 있다 (1회권은 끌 수 없음).
-alter table truemask.rooms add column if not exists lifetime_on boolean not null default true;
--- 평생권(성별 공개 영구 해제)을 가진 참가자. 이 사람이 있는 혼성 게임은 자동으로 성별 공개가 켜진다.
+-- 평생권(GOLD MASK)을 가진 참가자. 이 사람 본인에게만 혼성 게임의 "남녀 섞임" 여부가 항상 보인다.
 alter table truemask.players add column if not exists lifetime boolean not null default false;
--- 게임이 끝난 뒤 방장이 광고를 보고 골라서 성별 인원을 공개한 질문 번호 (판마다 1개)
-alter table truemask.rooms add column if not exists picks int[] not null default '{}';
--- 이번 판에 방장이 광고를 보고 질문 하나를 고를 기회를 받았는지 (판마다 1번)
-alter table truemask.rooms add column if not exists ad_pick boolean not null default false;
+-- 이번 판 1회권을 산 참가자. 이 사람 본인에게만 이번 판 모든 질문이 보인다 (판이 바뀌면 꺼짐).
+alter table truemask.players add column if not exists game_pass boolean not null default false;
+-- 예전 구조(방 전체에 공개)의 흔적 정리: 이제 공개는 산 사람 본인에게만 적용된다
+alter table truemask.rooms drop column if exists premium;
+alter table truemask.rooms drop column if exists lifetime_on;
+alter table truemask.rooms drop column if exists picks;
+alter table truemask.rooms drop column if exists ad_pick;
 
 -- 개별 투표. 결과 공개 순간 삭제되며, 어떤 API 로도 조회할 수 없다.
 create table if not exists truemask.votes (
@@ -67,10 +67,25 @@ create table if not exists truemask.results (
   question text not null,
   yes int not null,
   total int not null,
-  male_yes int,
-  female_yes int,
+  -- 혼성 게임에서 "예"를 누른 사람 중 남녀가 모두 있는지: both / one ("예"가 0명이거나 혼성이 아니면 null)
+  -- 남녀 인원 숫자는 저장하지 않는다.
+  yes_genders text check (yes_genders in ('both', 'one')),
+  -- 사서 볼 만한 질문인지 (방 구성만으로 답이 뻔한 질문은 팔지 않는다)
+  peekable boolean not null default false,
   gender_hidden boolean not null default false,
   primary key (room_id, idx)
+);
+alter table truemask.results add column if not exists yes_genders text check (yes_genders in ('both', 'one'));
+alter table truemask.results add column if not exists peekable boolean not null default false;
+alter table truemask.results drop column if exists male_yes;
+alter table truemask.results drop column if exists female_yes;
+
+-- 광고를 보고 질문 하나를 연 기록. 연 사람 본인에게만 보인다.
+create table if not exists truemask.peeks (
+  player_id uuid not null references truemask.players (id) on delete cascade,
+  room_id uuid not null references truemask.rooms (id) on delete cascade,
+  idx int not null,
+  primary key (player_id, idx)
 );
 
 -- 질문 목록. 대시보드 Table Editor 에서 추가/수정/비활성화 가능 (앱 재배포 불필요)
@@ -97,7 +112,7 @@ create table if not exists truemask.config (
 -- 출시 전에는 'false' 로 바꾸고 실제 결제 검증(Edge Function)을 붙이세요.
 insert into truemask.config values ('allow_mock_premium', 'true') on conflict do nothing;
 
--- 한 번 쓴 1회권 결제 영수증. 같은 영수증으로 여러 방을 여는 것을 막는다 (방이 지워져도 남김).
+-- 한 번 쓴 1회권 결제 영수증·광고 확인 토큰. 같은 것으로 두 번 여는 것을 막는다 (방이 지워져도 남김).
 create table if not exists truemask.premium_receipts (
   receipt text primary key,
   room_id uuid,
@@ -122,6 +137,7 @@ alter table truemask.questions enable row level security;
 alter table truemask.config enable row level security;
 alter table truemask.rate_events enable row level security;
 alter table truemask.premium_receipts enable row level security;
+alter table truemask.peeks enable row level security;
 alter table public.tm_room_signals enable row level security;
 
 revoke all on all tables in schema truemask from public, anon, authenticated;
@@ -257,12 +273,12 @@ create or replace function truemask.reset_lobby(p_room uuid) returns void
 language plpgsql set search_path = truemask, pg_temp
 as $$
 begin
-  -- 1회권은 "이번 판"에만 적용되므로 새 판을 위해 대기실로 돌아가면 꺼진다
-  update rooms set phase = 'lobby', questions = '{}', question_index = 0, premium = false,
-    picks = '{}', ad_pick = false where id = p_room;
+  update rooms set phase = 'lobby', questions = '{}', question_index = 0 where id = p_room;
   delete from votes where room_id = p_room;
   delete from results where room_id = p_room;
-  update players set is_voter = false where room_id = p_room;
+  -- 1회권과 광고로 연 질문은 "이번 판"에만 적용되므로 새 판을 위해 대기실로 돌아가면 꺼진다
+  delete from peeks where room_id = p_room;
+  update players set is_voter = false, game_pass = false where room_id = p_room;
 end $$;
 
 create or replace function truemask.begin_question(p_room uuid) returns void
@@ -296,21 +312,25 @@ begin
   from votes v join players p on p.id = v.player_id
   where v.room_id = p_room;
 
-  -- 한 성별 투표자가 1명뿐이면 성별 내역이 그 사람 답을 드러내므로 숨긴다.
-  -- 성별 인원은 혼성이면 결제와 상관없이 저장해 두고, 앱에 보낼 때(state) 결제 여부로 가린다.
-  -- 그래야 게임 중간에 결제해도 지나간 질문의 성별 인원까지 볼 수 있다.
+  -- 성별 정보는 "예"에 남녀가 모두 있는지(both / one)만 저장한다. 남녀 인원 숫자는 남기지 않는다.
+  -- 한 성별 투표자가 1명뿐이면 그 사람 답이 드러나므로 숨긴다 (gender_hidden).
+  -- 결제 여부와 상관없이 저장해 두고, 앱에 보낼 때(state) 그 사람이 샀는지로 가린다.
+  -- 그래야 나중에 사도 지나간 질문까지 볼 수 있다.
   safe := (c.n_m = 0 or c.n_m >= 2) and (c.n_f = 0 or c.n_f >= 2);
 
-  insert into results (room_id, idx, question, yes, total, male_yes, female_yes, gender_hidden)
+  insert into results (room_id, idx, question, yes, total, yes_genders, peekable, gender_hidden)
   values (
     p_room, r.question_index, r.questions[r.question_index + 1], c.yes, c.total,
-    case when r.mode = 'mixed' and safe then c.y_m end,
-    case when r.mode = 'mixed' and safe then c.y_f end,
+    case when r.mode = 'mixed' and safe and c.yes > 0
+         then case when c.y_m > 0 and c.y_f > 0 then 'both' else 'one' end end,
+    -- 사서 볼 만한 질문: 남녀 모두 2명 이상 투표했고, 방 구성만으로 답이 뻔하지 않을 때.
+    --  "예"가 1명이면 당연히 한쪽, "예"가 한 성별 인원보다 많으면 당연히 남녀 모두라서 팔지 않는다.
+    r.mode = 'mixed' and safe and c.n_m >= 2 and c.n_f >= 2 and c.yes >= 2 and c.yes <= greatest(c.n_m, c.n_f),
     r.mode = 'mixed' and not safe
   )
   on conflict (room_id, idx) do update set
     question = excluded.question, yes = excluded.yes, total = excluded.total,
-    male_yes = excluded.male_yes, female_yes = excluded.female_yes, gender_hidden = excluded.gender_hidden;
+    yes_genders = excluded.yes_genders, peekable = excluded.peekable, gender_hidden = excluded.gender_hidden;
 
   delete from votes where room_id = p_room;
   update players set is_voter = false where room_id = p_room;
@@ -420,72 +440,62 @@ as $$
   from players p where p.room_id = r.id
 $$;
 
--- 방에 GOLD MASK(평생권)를 가진 사람이 있는지 (켜 뒀든 꺼 뒀든)
-create or replace function truemask.has_lifetime(r truemask.rooms) returns boolean
-language sql stable set search_path = truemask, pg_temp
-as $$ select exists (select 1 from players p where p.room_id = r.id and p.lifetime) $$;
+-- 예전 구조(방 전체 공개)의 함수 정리
+drop function if exists truemask.has_lifetime(truemask.rooms);
+drop function if exists truemask.premium_on(truemask.rooms);
+drop function if exists truemask.purchase_status(truemask.rooms);
+drop function if exists truemask.picking(truemask.rooms);
+drop function if exists truemask.picks_left(truemask.rooms);
+drop function if exists truemask.ad_available(truemask.rooms);
+drop function if exists truemask.result_json(truemask.results);
+drop function if exists truemask.result_json(truemask.results, boolean);
+drop function if exists truemask.result_json(truemask.results, boolean, boolean);
+drop function if exists truemask.state(uuid);
 
--- 지금 이 방 결과에 성별 인원을 보여주는지.
--- rooms.premium = 이번 판 1회권 결제됨, 또는 평생권을 가진 사람이 있고 켜 둔 경우. 혼성 게임에서만.
--- 평생권은 남자나 여자가 1명뿐인 방에서는 켜지지 않는다 (1회권은 그런 방에서 애초에 살 수 없다).
-create or replace function truemask.premium_on(r truemask.rooms) returns boolean
+-- 이 참가자가 이번 판 모든 질문의 "남녀 섞임"을 볼 수 있는지 (GOLD MASK 또는 이번 판 1회권). 본인에게만 적용.
+create or replace function truemask.has_pass(r truemask.rooms, p truemask.players) returns boolean
 language sql stable set search_path = truemask, pg_temp
-as $$
-  select r.phase <> 'lobby' and r.mode = 'mixed' and (
-    r.premium or (r.lifetime_on and not lonely_gender(r) and has_lifetime(r))
-  )
-$$;
+as $$ select r.mode = 'mixed' and r.phase <> 'lobby' and (p.lifetime or p.game_pass) $$;
 
--- 결제 칸 상태: none(안 보임) / open(살 수 있음) / blocked(회색으로 막힘)
--- 게임 중에는 팔지 않는다: 게임이 끝난 뒤(최종 결과)에만 열린다. (평생권은 홈에서도 살 수 있다: 앱 쪽 결제)
--- 방에 GOLD MASK가 있으면 (꺼 뒀어도) 1회권은 팔지 않는다: 켜고 끄는 건 GOLD MASK 주인이 정한다.
-create or replace function truemask.purchase_status(r truemask.rooms) returns text
+-- 이 참가자의 결제 칸 상태: none(안 보임) / open(살 수 있음) / blocked(회색으로 막힘)
+-- 혼성 게임에서 결과가 나온 뒤(질문 결과 화면, 최종 결과)에만 열린다. 이미 다 볼 수 있는 사람에겐 안 보인다.
+create or replace function truemask.purchase_status(r truemask.rooms, p truemask.players) returns text
 language sql stable set search_path = truemask, pg_temp
 as $$
   select case
-    when r.phase <> 'finished' or r.mode <> 'mixed' or premium_on(r) or has_lifetime(r) then 'none'
-    -- 한 성별이 1명뿐이면 성별 인원이 그 사람 답을 드러내므로 팔지 않는다
+    when r.mode <> 'mixed' or r.phase not in ('reveal', 'finished') or has_pass(r, p) then 'none'
+    -- 방에 남자나 여자가 1명뿐이면 그 사람 답이 드러날 수 있으므로 결제 자체를 막는다
     when lonely_gender(r) then 'blocked'
     else 'open'
   end
 $$;
 
--- 게임이 끝난 뒤 방장이 광고를 보고 질문을 골라 성별을 공개할 수 있는 상황인지
--- (혼성, 전체 공개가 꺼져 있고, 방에 GOLD MASK가 없을 때)
-create or replace function truemask.picking(r truemask.rooms) returns boolean
-language sql stable set search_path = truemask, pg_temp
-as $$ select r.phase = 'finished' and r.mode = 'mixed' and not premium_on(r) and not has_lifetime(r) $$;
-
--- 지금 고를 수 있는 질문 수: 광고를 봤으면 1개 (무료는 없음)
-create or replace function truemask.picks_left(r truemask.rooms) returns int
-language sql stable set search_path = truemask, pg_temp
-as $$ select case when picking(r) then greatest(0, r.ad_pick::int - cardinality(r.picks)) else 0 end $$;
-
--- 방장이 광고를 보고 질문 하나를 고를 수 있는지: 판마다 1번, 고를 수 있는 질문이 있을 때
-create or replace function truemask.ad_available(r truemask.rooms) returns boolean
-language sql stable set search_path = truemask, pg_temp
-as $$
-  select picking(r) and not r.ad_pick
-    and exists (select 1 from results x where x.room_id = r.id and x.male_yes is not null and not x.idx = any(r.picks))
-$$;
-
-drop function if exists truemask.result_json(truemask.results);
-drop function if exists truemask.result_json(truemask.results, boolean);
--- p_show 가 아니면 성별 인원은 절대 내보내지 않는다.
--- p_picking: 최종 결과에서 방장이 고르는 중이면, 고를 수 있는 질문(canPick)과 익명 보호로 못 고르는 질문(genderHidden)을 알려준다.
-create or replace function truemask.result_json(x truemask.results, p_show boolean, p_picking boolean) returns jsonb
+-- 결과 하나를 이 참가자에게 보여줄 모양으로.
+-- p_see: 이 사람이 산 질문(또는 패스가 있음) / p_offer: 이 사람이 살 수 있는 상태
+create or replace function truemask.result_json(x truemask.results, p_see boolean, p_offer boolean) returns jsonb
 language sql stable set search_path = truemask, pg_temp
 as $$
   select jsonb_build_object('question', x.question, 'yes', x.yes, 'total', x.total)
-    || case when p_show and x.male_yes is not null
-         then jsonb_build_object('genderBreakdown', jsonb_build_object('M', x.male_yes, 'F', x.female_yes))
-         else '{}'::jsonb end
-    || case when (p_show or p_picking) and x.gender_hidden then jsonb_build_object('genderHidden', true) else '{}'::jsonb end
-    || case when p_picking and not p_show and x.male_yes is not null then jsonb_build_object('canPick', true) else '{}'::jsonb end
+    || case
+         when x.gender_hidden and (p_see or p_offer) then jsonb_build_object('genderHidden', true)
+         when p_see and x.yes_genders is not null then jsonb_build_object('yesGenders', x.yes_genders)
+         when p_offer and x.peekable then jsonb_build_object('canPeek', true)
+         else '{}'::jsonb
+       end
 $$;
 
--- 앱으로 보내는 방 상태. 개별 투표 내용과 성별은 절대 포함하지 않는다.
-create or replace function truemask.state(p_room uuid) returns jsonb
+create or replace function truemask.sees(r truemask.rooms, p truemask.players, x truemask.results) returns boolean
+language sql stable set search_path = truemask, pg_temp
+as $$
+  select r.mode = 'mixed' and (
+    has_pass(r, p) or exists (select 1 from peeks k where k.player_id = p.id and k.idx = x.idx)
+  )
+$$;
+
+-- 앱으로 보내는 방 상태 (요청한 참가자 기준).
+-- 개별 투표 내용과 성별은 절대 포함하지 않는다. 누가 무엇을 샀는지도 다른 사람에게 보내지 않는다:
+-- 결제·광고 관련 값(myPass, purchase, yesGenders, canPeek)은 요청한 본인 것만 담긴다.
+create or replace function truemask.state(p_room uuid, p_player uuid) returns jsonb
 language sql stable set search_path = truemask, pg_temp
 as $$
   select jsonb_build_object(
@@ -494,14 +504,8 @@ as $$
     'code', r.code,
     'mode', r.mode,
     'questionCount', r.question_count,
-    'premium', premium_on(r),
-    -- 성별 공개가 어떻게 켜졌는지 (누가 샀는지는 절대 보내지 않는다)
-    'premiumBy', case when premium_on(r) then case when r.premium then 'oneGame' else 'lifetime' end end,
-    'lifetimeInRoom', exists (select 1 from players p where p.room_id = r.id and p.lifetime),
-    'lifetimeOn', r.lifetime_on,
-    'purchase', purchase_status(r),
-    'picksLeft', picks_left(r),
-    'adAvailable', ad_available(r),
+    'myPass', case when has_pass(r, me) then case when me.lifetime then 'lifetime' else 'oneGame' end end,
+    'purchase', purchase_status(r, me),
     'phase', r.phase,
     'players', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -518,15 +522,15 @@ as $$
     'votedCount', (select count(*) from votes v where v.room_id = r.id),
     'voterCount', (select count(*) from players p where p.room_id = r.id and p.is_voter),
     'lastResult', case when r.phase in ('reveal', 'finished') then (
-      select result_json(x, premium_on(r) or x.idx = any(r.picks), false)
+      select result_json(x, sees(r, me, x), purchase_status(r, me) = 'open')
       from results x where x.room_id = r.id and x.idx = r.question_index
     ) end,
     'history', case when r.phase = 'finished' then coalesce((
-      select jsonb_agg(result_json(x, premium_on(r) or x.idx = any(r.picks), picking(r)) order by x.idx)
+      select jsonb_agg(result_json(x, sees(r, me, x), purchase_status(r, me) = 'open') order by x.idx)
       from results x where x.room_id = r.id
     ), '[]'::jsonb) else '[]'::jsonb end
   )
-  from rooms r where r.id = p_room
+  from rooms r, players me where r.id = p_room and me.id = p_player and me.room_id = r.id
 $$;
 
 -- 내부 함수는 앱에서 호출할 수 없게 잠근다
@@ -573,7 +577,7 @@ begin
   update rooms set host_id = p.id where id = room_id;
   insert into public.tm_room_signals (room_id) values (room_id);
 
-  return jsonb_build_object('playerId', p.id, 'secret', p.secret, 'state', state(room_id));
+  return jsonb_build_object('playerId', p.id, 'secret', p.secret, 'state', state(room_id, p.id));
 end $$;
 
 create or replace function public.tm_join_room(p_code text, p_nickname text, p_gender text) returns jsonb
@@ -608,7 +612,7 @@ begin
 
   insert into players (room_id, nickname, gender) values (r.id, nick, p_gender) returning * into p;
   perform bump(r.id);
-  return jsonb_build_object('playerId', p.id, 'secret', p.secret, 'state', state(r.id));
+  return jsonb_build_object('playerId', p.id, 'secret', p.secret, 'state', state(r.id, p.id));
 end $$;
 
 -- 하트비트 겸 상태 조회. 앱이 몇 초마다, 그리고 Realtime 신호를 받을 때마다 호출.
@@ -618,7 +622,7 @@ as $$
 declare p players;
 begin
   p := enter(p_player, p_secret);
-  return state(p.room_id);
+  return state(p.room_id, p.id);
 end $$;
 
 create or replace function public.tm_leave(p_player uuid, p_secret uuid) returns void
@@ -649,25 +653,37 @@ begin
                           else least(8, greatest(5, p_question_count)) end
   where id = r.id;
   perform bump(r.id);
-  return state(r.id);
+  return state(r.id, p.id);
 end $$;
 
--- 1회권: 이번 판의 성별 공개를 켠다. 참가자 누구나 살 수 있고, 켜지면 끌 수 없다.
--- 게임이 끝난 뒤에만, 혼성이고 각 성별이 2명 이상일 때만 판다 (purchase_status).
--- TODO(출시): 인앱결제 영수증은 Edge Function 에서 검증하고 서비스 키로 premium 을 켜도록 교체
+-- 예전 구조(방 전체 공개)의 함수 정리
+drop function if exists public.tm_set_lifetime_on(uuid, uuid, boolean);
+drop function if exists public.tm_pick_gender(uuid, uuid, int);
+drop function if exists public.tm_ad_pick(uuid, uuid, text);
+
+-- 결제·광고 공통 확인: 혼성 게임에서 결과가 나온 뒤, 한 성별이 1명뿐인 방이 아닐 때만
+create or replace function truemask.assert_can_buy(r truemask.rooms, p truemask.players) returns void
+language plpgsql set search_path = truemask, pg_temp
+as $$
+declare st text := purchase_status(r, p);
+begin
+  if st = 'blocked' then perform fail('한 성별이 1명뿐이라 익명 보호를 위해 열 수 없어요.'); end if;
+  if has_pass(r, p) then perform fail('이미 이번 판 전부 볼 수 있어요.'); end if;
+  if st <> 'open' then perform fail('혼성 게임에서 결과가 나온 뒤에 열 수 있어요.'); end if;
+end $$;
+
+-- 1회권: 산 사람 본인에게만 이번 판 모든 질문의 "남녀 섞임"을 보여준다.
+-- 다른 참가자의 화면에는 아무 변화가 없다 (방 신호도 올리지 않는다).
+-- TODO(출시): 인앱결제 영수증은 Edge Function 에서 검증하고 서비스 키로 game_pass 를 켜도록 교체
 create or replace function public.tm_unlock_premium(p_player uuid, p_secret uuid, p_receipt text) returns jsonb
 language plpgsql security definer set search_path = truemask, pg_temp
 as $$
 declare
   p players := enter(p_player, p_secret);
   r rooms;
-  st text;
 begin
   select * into r from rooms where id = p.room_id;
-  st := purchase_status(r);
-  if st = 'blocked' then perform fail('한 성별이 1명뿐이라 익명 보호를 위해 열 수 없어요.'); end if;
-  if premium_on(r) then perform fail('이미 성별 공개가 켜져 있어요.'); end if;
-  if st <> 'open' then perform fail('성별 공개는 게임이 끝난 뒤에 열 수 있어요.'); end if;
+  perform assert_can_buy(r, p);
   if not ((select value from config where key = 'allow_mock_premium') = 'true'
           and coalesce(p_receipt, '') like 'mock-receipt:%') then
     perform fail('결제를 확인하지 못했어요.');
@@ -676,13 +692,12 @@ begin
     perform fail('이미 사용한 결제예요.');
   end if;
   insert into premium_receipts (receipt, room_id) values (p_receipt, r.id);
-  update rooms set premium = true where id = r.id;
-  perform bump(r.id);
-  return state(r.id);
+  update players set game_pass = true where id = p.id returning * into p;
+  return state(r.id, p.id);
 end $$;
 
--- 평생권: 이 참가자가 평생권을 가졌다고 등록한다. 이 사람이 있는 혼성 게임은 자동으로 성별 공개 (끌 수 있음).
--- 앱은 방에 들어갈 때마다(만들기·입장·복귀) 그리고 평생권을 산 직후에 부른다.
+-- 평생권(GOLD MASK): 이 참가자가 평생권을 가졌다고 등록한다. 본인에게만 혼성 게임의 "남녀 섞임"이 항상 보인다.
+-- 앱은 방에 들어갈 때마다(만들기·입장·복귀) 그리고 평생권을 산 직후에 부른다. 다른 참가자는 알 수 없다.
 -- TODO(출시): 영수증 대신 RevenueCat 고객 ID를 Edge Function 에서 확인하도록 교체
 create or replace function public.tm_claim_lifetime(p_player uuid, p_secret uuid, p_receipt text) returns jsonb
 language plpgsql security definer set search_path = truemask, pg_temp
@@ -693,68 +708,35 @@ begin
   if not ((select value from config where key = 'allow_mock_premium') = 'true' and p_receipt = 'mock-lifetime') then
     perform fail('평생권을 확인하지 못했어요.');
   end if;
-  if not p.lifetime then
-    update players set lifetime = true where id = p.id;
-    perform bump(p.room_id);
-  end if;
-  return state(p.room_id);
+  update players set lifetime = true where id = p.id;
+  return state(p.room_id, p.id);
 end $$;
 
--- 평생권 성별 공개 켜기/끄기. 친구들이 원하지 않으면 평생권을 가진 사람이 끌 수 있다.
--- 1회권으로 켜진 판은 이것과 상관없이 계속 켜져 있다.
-create or replace function public.tm_set_lifetime_on(p_player uuid, p_secret uuid, p_on boolean) returns jsonb
+-- 보상형 광고를 끝까지 본 참가자 본인에게 질문 하나의 "남녀 섞임"을 보여준다 (누구나, 광고 1편 = 질문 1개).
+-- TODO(출시): AdMob 보상형 광고의 서버 확인(SSV) 콜백을 Edge Function 으로 받아 확인하도록 교체
+create or replace function public.tm_peek(p_player uuid, p_secret uuid, p_idx int, p_ad text) returns jsonb
 language plpgsql security definer set search_path = truemask, pg_temp
 as $$
 declare
   p players := enter(p_player, p_secret);
-begin
-  if not p.lifetime then perform fail('평생권을 가진 사람만 바꿀 수 있어요.'); end if;
-  update rooms set lifetime_on = coalesce(p_on, true) where id = p.room_id;
-  perform bump(p.room_id);
-  return state(p.room_id);
-end $$;
-
--- 최종 결과에서 방장이 광고를 본 뒤 질문 하나를 골라 성별 인원을 공개한다 (판마다 1개).
--- 각 성별이 2명 이상 투표한 질문만 고를 수 있다 (results.male_yes 가 있는 질문).
-create or replace function public.tm_pick_gender(p_player uuid, p_secret uuid, p_idx int) returns jsonb
-language plpgsql security definer set search_path = truemask, pg_temp
-as $$
-declare
-  p players := enter(p_player, p_secret);
-  r rooms := assert_host(p);
+  r rooms;
   x results;
 begin
-  if not picking(r) then perform fail('지금은 고를 수 없어요.'); end if;
+  select * into r from rooms where id = p.room_id;
+  perform assert_can_buy(r, p);
   select * into x from results where room_id = r.id and idx = p_idx;
   if not found then perform fail('그런 질문은 없어요.'); end if;
-  if p_idx = any(r.picks) then perform fail('이미 공개한 질문이에요.'); end if;
-  if x.male_yes is null then perform fail('한 성별 인원이 너무 적어 익명 보호를 위해 공개할 수 없어요.'); end if;
-  if picks_left(r) < 1 then
-    perform fail(case when ad_available(r) then '광고를 보면 하나 공개할 수 있어요.'
-                      else '더 보려면 전체 공개를 열어 주세요.' end);
-  end if;
-  update rooms set picks = picks || p_idx where id = r.id;
-  perform bump(r.id);
-  return state(r.id);
-end $$;
-
--- 광고를 끝까지 본 방장에게 질문 하나를 고를 기회를 준다 (판마다 1번).
--- TODO(출시): AdMob 보상형 광고의 서버 확인(SSV) 콜백을 Edge Function 으로 받아 확인하도록 교체
-create or replace function public.tm_ad_pick(p_player uuid, p_secret uuid, p_ad text) returns jsonb
-language plpgsql security definer set search_path = truemask, pg_temp
-as $$
-declare
-  p players := enter(p_player, p_secret);
-  r rooms := assert_host(p);
-begin
-  if not ad_available(r) then perform fail('지금은 광고로 더 볼 수 없어요.'); end if;
+  if exists (select 1 from peeks where player_id = p.id and idx = p_idx) then perform fail('이미 연 질문이에요.'); end if;
+  if x.gender_hidden then perform fail('한 성별 인원이 너무 적어 익명 보호를 위해 열 수 없어요.'); end if;
+  if not x.peekable then perform fail('이 질문은 열 수 없어요.'); end if;
   if not ((select value from config where key = 'allow_mock_premium') = 'true'
           and coalesce(p_ad, '') like 'mock-ad:%') then
     perform fail('광고 시청을 확인하지 못했어요.');
   end if;
-  update rooms set ad_pick = true where id = r.id;
-  perform bump(r.id);
-  return state(r.id);
+  if exists (select 1 from premium_receipts where receipt = p_ad) then perform fail('이미 사용한 광고예요.'); end if;
+  insert into premium_receipts (receipt, room_id) values (p_ad, r.id);
+  insert into peeks (player_id, room_id, idx) values (p.id, r.id, p_idx);
+  return state(r.id, p.id);
 end $$;
 
 create or replace function public.tm_start(p_player uuid, p_secret uuid) returns jsonb
@@ -780,8 +762,6 @@ begin
     from players where room_id = r.id;
   update rooms set
     mode = v_mode,
-    premium = false, -- 1회권은 판마다 새로 산다
-    picks = '{}', ad_pick = false, -- 광고 공개도 판마다 새로
     questions = array(
       select body from questions
       where enabled and mode in (v_mode, 'common')
@@ -792,9 +772,12 @@ begin
     question_index = 0
   where id = r.id;
   delete from results where room_id = r.id;
+  -- 1회권과 광고로 연 질문은 판마다 새로
+  delete from peeks where room_id = r.id;
+  update players set game_pass = false where room_id = r.id;
   perform begin_question(r.id);
   perform bump(r.id);
-  return state(r.id);
+  return state(r.id, p.id);
 end $$;
 
 create or replace function public.tm_vote(p_player uuid, p_secret uuid, p_yes boolean) returns jsonb
@@ -809,7 +792,7 @@ begin
   insert into votes (player_id, room_id, yes) values (p.id, p.room_id, coalesce(p_yes, false));
   perform maybe_reveal(p.room_id);
   perform bump(p.room_id);
-  return state(p.room_id);
+  return state(p.room_id, p.id);
 end $$;
 
 create or replace function public.tm_force_reveal(p_player uuid, p_secret uuid) returns jsonb
@@ -825,7 +808,7 @@ begin
   end if;
   perform reveal(r.id);
   perform bump(r.id);
-  return state(r.id);
+  return state(r.id, p.id);
 end $$;
 
 create or replace function public.tm_next(p_player uuid, p_secret uuid) returns jsonb
@@ -843,7 +826,7 @@ begin
     perform begin_question(r.id);
   end if;
   perform bump(r.id);
-  return state(r.id);
+  return state(r.id, p.id);
 end $$;
 
 create or replace function public.tm_restart(p_player uuid, p_secret uuid) returns jsonb
@@ -855,7 +838,7 @@ declare
 begin
   perform reset_lobby(r.id);
   perform bump(r.id);
-  return state(r.id);
+  return state(r.id, p.id);
 end $$;
 
 -- 공개 함수만 앱(anon)에 실행 권한 부여
@@ -870,9 +853,7 @@ begin
     'tm_update_settings(uuid,uuid,text,int)',
     'tm_unlock_premium(uuid,uuid,text)',
     'tm_claim_lifetime(uuid,uuid,text)',
-    'tm_set_lifetime_on(uuid,uuid,boolean)',
-    'tm_pick_gender(uuid,uuid,int)',
-    'tm_ad_pick(uuid,uuid,text)',
+    'tm_peek(uuid,uuid,int,text)',
     'tm_start(uuid,uuid)',
     'tm_vote(uuid,uuid,boolean)',
     'tm_force_reveal(uuid,uuid)',
