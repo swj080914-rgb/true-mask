@@ -19,8 +19,7 @@ export function GenderLine({ result, onPeek, testID }: { result: QuestionResult;
     const both = result.yesGenders === 'both';
     return (
       <View testID={testID ? `${testID}-open` : 'gender-open'} style={[s.box, both ? s.boxBoth : s.boxOne]}>
-        <Text style={[s.answer, { color: both ? C.gold : C.text }]}>{both ? `👫 ${COPY.both}` : `👤 ${COPY.one}`}</Text>
-        <Text style={s.onlyMe}>🔒 {COPY.onlyMe}</Text>
+        <Text style={[s.answer, { color: both ? C.gold : C.text }]}>{both ? COPY.both : COPY.one}</Text>
       </View>
     );
   }
@@ -78,7 +77,6 @@ const s = StyleSheet.create({
   boxBoth: { borderColor: C.goldDark, backgroundColor: '#2A1F3F' },
   boxOne: { borderColor: C.cardBorder, backgroundColor: C.inset },
   answer: { fontSize: 16, fontWeight: '900', textAlign: 'center' },
-  onlyMe: { color: C.sub, fontSize: 11, fontWeight: '700', marginTop: 4 },
   locked: { borderColor: C.cardBorder, borderStyle: 'dashed', backgroundColor: C.inset },
   lockedText: { color: C.text, fontSize: 15, fontWeight: '900', opacity: 0.75, textAlign: 'center' },
   tap: { color: C.gold, fontSize: 12, fontWeight: '800', marginTop: 4 },

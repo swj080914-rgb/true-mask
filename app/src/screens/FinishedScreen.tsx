@@ -5,7 +5,7 @@ import { Button, C, Card, DISPLAY_FONT } from '../ui';
 import { ResultView } from './GameScreen';
 import { PremiumCard } from './PremiumCard';
 import { GenderLine, usePeekFlow } from './GenderPeek';
-import { Mascot } from '../Mascot';
+import { Mascot, MaskIcon } from '../Mascot';
 import { COPY } from '../copy';
 
 export function FinishedScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
@@ -29,7 +29,7 @@ export function FinishedScreen({ game, state, isHost }: { game: Game; state: Roo
             {blocked ? COPY.blocked : COPY.finishedGuide}
           </Text>
           {open && (
-            <Button testID="open-all" kind="gold" title={COPY.finishedAllButton} onPress={() => peek.open(-1)} style={s.rowBtn} textStyle={s.rowBtnText} />
+            <Button testID="open-all" kind="gold" title={COPY.finishedAllButton} icon={<MaskIcon width={30} />} onPress={() => peek.open(-1)} style={s.rowBtn} textStyle={s.rowBtnText} />
           )}
         </Card>
       )}

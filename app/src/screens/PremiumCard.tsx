@@ -3,6 +3,7 @@ import type { RoomState } from '../protocol';
 import { C } from '../ui';
 import { COPY } from '../copy';
 import { GoldMask } from '../GoldMask';
+import { MaskIcon } from '../Mascot';
 
 /**
  * 내가 이번 판을 전부 보고 있으면 나에게만 작은 표시를 보여준다 (혼성 게임 중·최종 결과).
@@ -15,7 +16,10 @@ export function PremiumCard({ state }: { state: RoomState }) {
   if (state.myPass === 'lifetime') return <GoldMask testID="my-gold-mask" size="sm" on />;
   return (
     <View style={s.wrap}>
-      <Text testID="my-one-game" style={s.badge}>{COPY.myOneGame}</Text>
+      <View testID="my-one-game" style={s.badge}>
+        <MaskIcon width={24} />
+        <Text style={s.badgeText}>{COPY.myOneGame}</Text>
+      </View>
     </View>
   );
 }
@@ -23,7 +27,8 @@ export function PremiumCard({ state }: { state: RoomState }) {
 const s = StyleSheet.create({
   wrap: { alignItems: 'center' },
   badge: {
-    color: C.gold, fontSize: 13, fontWeight: '900', borderWidth: 2, borderColor: C.goldDark, borderRadius: 999,
-    paddingHorizontal: 14, paddingVertical: 6, overflow: 'hidden',
+    flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 2, borderColor: C.goldDark, borderRadius: 999,
+    paddingHorizontal: 14, paddingVertical: 6,
   },
+  badgeText: { color: C.gold, fontSize: 13, fontWeight: '900' },
 });

@@ -4,6 +4,7 @@ import type { RoomState } from '../protocol';
 import { Button, C } from '../ui';
 import { ADS_AVAILABLE, PURCHASES_AVAILABLE } from '../purchases';
 import { COPY } from '../copy';
+import { MaskIcon } from '../Mascot';
 
 /**
  * 잠긴 질문(또는 "전부 보기")을 누르면 아래에서 올라오는 선택창. 무엇을 사든 산 사람 본인만 본다.
@@ -40,6 +41,7 @@ export function PurchaseSheet({ game, state, questionIdx, onClose, onWatchAd }: 
                 testID="buy-one"
                 kind="gold"
                 title={COPY.sheetOneGame}
+                icon={<MaskIcon width={30} />}
                 onPress={() => void buy(game.buyOneGame)}
                 loading={game.busy}
                 style={s.btn}

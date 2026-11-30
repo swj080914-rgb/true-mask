@@ -73,5 +73,12 @@ export function Mascot({ width = 180, expression, animated = true }: { width?: n
   );
 }
 
+const ICON_SVG = mascotSvg({ viewBox: '18 28 204 136' });
+
+/** 글자 옆에 넣는 작은 흰 가면 아이콘 (움직이지 않음) */
+export function MaskIcon({ width = 28 }: { width?: number }) {
+  return <SvgXml xml={ICON_SVG} width={width} height={(width * 136) / 204} />;
+}
+
 const SHADOW =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200"><ellipse cx="120" cy="188" rx="62" ry="7" fill="#000" opacity="0.3"/></svg>';
