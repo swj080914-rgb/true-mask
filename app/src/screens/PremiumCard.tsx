@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { RoomState } from '../protocol';
 import { C } from '../ui';
 import { COPY } from '../copy';
+import { GoldMaskIcon } from '../GoldMask';
 
 /**
  * 최종 결과에서 GOLD MASK를 가진 사람에게만 "GOLD MASK 사용 중" 표시.
@@ -11,7 +12,10 @@ export function PremiumCard({ state }: { state: RoomState }) {
   if (state.myPass !== 'lifetime') return null;
   return (
     <View style={s.wrap}>
-      <Text testID="my-gold-mask" style={s.badge}>👑 {COPY.myLifetime}</Text>
+      <View testID="my-gold-mask" style={s.badge}>
+        <GoldMaskIcon width={30} />
+        <Text style={s.badgeText}>{COPY.myLifetime}</Text>
+      </View>
     </View>
   );
 }
@@ -19,7 +23,8 @@ export function PremiumCard({ state }: { state: RoomState }) {
 const s = StyleSheet.create({
   wrap: { alignItems: 'center' },
   badge: {
-    color: C.gold, fontSize: 14, fontWeight: '900', borderWidth: 2, borderColor: C.goldDark, borderRadius: 999,
-    paddingHorizontal: 16, paddingVertical: 7, overflow: 'hidden',
+    flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 2, borderColor: C.goldDark, borderRadius: 999,
+    paddingHorizontal: 16, paddingVertical: 6,
   },
+  badgeText: { color: C.gold, fontSize: 14, fontWeight: '900' },
 });
