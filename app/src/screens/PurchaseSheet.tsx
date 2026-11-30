@@ -5,7 +5,7 @@ import type { RoomState } from '../protocol';
 import { Button, C } from '../ui';
 import { ADS_AVAILABLE, PURCHASES_AVAILABLE } from '../purchases';
 import { COPY, PRICE } from '../copy';
-import { GoldMask } from '../GoldMask';
+import { GoldMask, GoldMaskIcon } from '../GoldMask';
 import { MaskIcon } from '../Mascot';
 
 /**
@@ -73,7 +73,7 @@ export function PurchaseSheet({ game, state, questionIdx, onClose, onWatchAd }: 
                     style={s.btn}
                   />
                   {!game.lifetime && (
-                    <Button testID="buy-lifetime" kind="secondary" title={COPY.sheetLifetime} onPress={() => setPay('lifetime')} style={s.btn} />
+                    <Button testID="buy-lifetime" kind="secondary" title={COPY.sheetLifetime} icon={<GoldMaskIcon width={34} />} onPress={() => setPay('lifetime')} style={s.btn} />
                   )}
                 </>
               ) : (

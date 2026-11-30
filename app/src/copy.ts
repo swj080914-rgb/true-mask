@@ -26,7 +26,7 @@ export const COPY = {
   sheetTitle: '“예”에 남녀 둘 다 있을까?',
   sheetAd: '📺 광고 보고 이 질문만 보기',
   sheetOneGame: `이번 판 전부 보기 · ${PRICE.oneGame}`,
-  sheetLifetime: `👑 GOLD MASK · ${PRICE.lifetime}`,
+  sheetLifetime: `GOLD MASK · ${PRICE.lifetime}`, // 앞에 금색 GOLD MASK 그림이 붙어요
   sheetFooter: '나만 볼 수 있어요. 내가 열었는지는 아무도 몰라요.',
   sheetAppOnly: '결제는 트루 마스크 앱에서 할 수 있어요.',
   sheetClose: '닫기',

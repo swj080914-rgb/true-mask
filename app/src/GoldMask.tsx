@@ -39,6 +39,11 @@ export function GoldMask({ on, size = 'lg', onPress, testID }: {
   );
 }
 
+/** 글자 옆에 넣는 작은 금색 GOLD MASK 그림 (왕관 쓴 금색 가면) */
+export function GoldMaskIcon({ width = 34 }: { width?: number }) {
+  return <SvgXml xml={ON_SVG} width={width} height={(width * 190) / 240} />;
+}
+
 const s = StyleSheet.create({
   box: {
     alignSelf: 'center', alignItems: 'center', borderWidth: 3, borderColor: C.gold, borderBottomWidth: 6,
