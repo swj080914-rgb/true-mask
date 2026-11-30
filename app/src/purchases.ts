@@ -16,8 +16,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  *  - 서버 쪽은 Edge Function 에서 RevenueCat 으로 검증하고 config.allow_mock_premium 을 false 로
  */
 
-/** 인앱결제는 앱에서만 된다. 웹은 개발 중(로컬)일 때만 가짜 결제로 시험할 수 있다. */
-export const PURCHASES_AVAILABLE = Platform.OS !== 'web' || __DEV__;
+/**
+ * Vercel 미리보기 주소(브랜치마다 생기는 …-git-….vercel.app)인지.
+ * 미리보기에서는 웹에서도 가짜 결제·가짜 광고로 새 화면을 시험할 수 있게 한다 (정식 웹 주소에서는 꺼짐).
+ */
+const IS_PREVIEW_WEB =
+  Platform.OS === 'web' &&
+  typeof window !== 'undefined' &&
+  /-git-.*\.vercel\.app$/.test(window.location?.hostname ?? '');
+
+/** 인앱결제는 앱에서만 된다. 웹은 개발 중(로컬)이거나 미리보기 주소일 때만 가짜 결제로 시험할 수 있다. */
+export const PURCHASES_AVAILABLE = Platform.OS !== 'web' || __DEV__ || IS_PREVIEW_WEB;
 
 /**
  * 보상형 광고 (지금은 개발용 가짜 광고: RewardedAd.tsx 가 몇 초짜리 화면을 띄운다)

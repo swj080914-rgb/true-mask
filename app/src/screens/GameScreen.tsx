@@ -3,9 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import type { QuestionResult, RoomState } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, MODE_LABEL, ModeIcon } from '../ui';
-import { PremiumCard } from './PremiumCard';
 import { Reveal } from './Reveal';
-import { COPY } from '../copy';
 
 /** 투표 중 화면 + 결과 공개 화면 */
 export function GameScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
@@ -35,7 +33,6 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
       <Card style={s.qCard}>
         <Text testID="question" style={s.question}>{state.currentQuestion}</Text>
       </Card>
-      <PremiumCard game={game} state={state} />
 
       {state.phase === 'voting' ? (
         <>
@@ -68,7 +65,6 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
           <ResultStage
             key={state.questionIndex}
             result={state.lastResult}
-            locked={state.mode === 'mixed' && !state.premium}
             footer={
               isHost ? (
                 <Button testID="next" title={isLast ? '최종 결과 보기' : '다음 질문'} onPress={game.next} loading={game.busy} />
@@ -83,32 +79,15 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
   );
 }
 
-/** 뜸 들이기 → 숫자 올라가기 → 최종 결과 + 다음 버튼 */
-function ResultStage({ result, footer, locked }: { result: QuestionResult; footer: React.ReactNode; locked?: boolean }) {
+/** 뜸 들이기 → 숫자 올라가기 → 결과 + 다음 버튼. 남녀 섞임은 게임 중에 보여주지 않는다 (최종 결과에서만). */
+function ResultStage({ result, footer }: { result: QuestionResult; footer: React.ReactNode }) {
   const [revealed, setRevealed] = useState(false);
   if (!revealed) return <Reveal result={result} onDone={() => setRevealed(true)} />;
   return (
     <>
-      <ResultView
-        result={result}
-        action={
-          locked ? (
-            <LockedGender />
-          ) : undefined
-        }
-      />
+      <ResultView result={result} />
       {footer}
     </>
-  );
-}
-
-/** 가려진 남녀 인원: 남자 ? · 여자 ? */
-export function LockedGender() {
-  return (
-    <View style={s.genderRow}>
-      <Text style={[s.gender, s.lockedText, { color: C.male }]}>{COPY.lockedMale}</Text>
-      <Text style={[s.gender, s.lockedText, { color: C.female }]}>{COPY.lockedFemale}</Text>
-    </View>
   );
 }
 
@@ -126,12 +105,6 @@ export function ResultView({ result, compact, action }: { result: QuestionResult
       <View style={[s.bar, compact && { marginTop: 8 }]}>
         <View style={[s.barFill, { width: `${pct * 100}%` }]} />
       </View>
-      {result.genderBreakdown && (
-        <View testID="gender-breakdown" style={s.genderRow}>
-          <Text style={[s.gender, { color: C.male }]}>남자 {result.genderBreakdown.M}명</Text>
-          <Text style={[s.gender, { color: C.female }]}>여자 {result.genderBreakdown.F}명</Text>
-        </View>
-      )}
       {action}
     </Card>
   );
@@ -171,8 +144,5 @@ const s = StyleSheet.create({
   ofTotal: { color: C.sub, fontSize: 18 },
   bar: { height: 14, backgroundColor: C.inset, borderRadius: 7, alignSelf: 'stretch', marginTop: 14, overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 7 },
-  genderRow: { flexDirection: 'row', gap: 20, marginTop: 14, justifyContent: 'center' },
-  gender: { fontSize: 16, fontWeight: '900' },
-  lockedText: { opacity: 0.55 },
   histQ: { color: C.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
 });

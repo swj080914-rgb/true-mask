@@ -18,17 +18,17 @@ export interface PublicPlayer {
   hasVoted: boolean; // 투표했는지 여부만 공개 (무엇에 투표했는지는 공개 안 함)
 }
 
-/** 한 질문의 공개 결과. 누가 Yes를 눌렀는지는 절대 담기지 않는다. */
+/** 한 질문의 공개 결과. 누가 Yes를 눌렀는지는 절대 담기지 않는다. 남녀 인원 숫자도 오지 않는다. */
 export interface QuestionResult {
   question: string;
   yes: number;
   total: number;
-  /** 프리미엄 방에서만, 그리고 익명성 보호 조건을 통과할 때만 채워진다. */
-  genderBreakdown?: { M: number; F: number };
-  /** 익명성 보호 때문에 성별을 숨겼을 때 true (전체 공개 중이거나, 최종 결과에서 고르는 중일 때만 옴) */
+  /** "예"를 누른 사람 중 남녀가 모두 있는지. 내가 연 질문(1회권 · GOLD MASK · 광고)에서만 온다. */
+  yesGenders?: 'both' | 'one';
+  /** 익명 보호 때문에 남녀 섞임을 숨긴 질문 (한 성별 투표자가 1명뿐이었을 때) */
   genderHidden?: boolean;
-  /** 최종 결과에서 방장이 이 질문을 골라 성별을 공개할 수 있으면 true */
-  canPick?: boolean;
+  /** 내가 광고나 1회권으로 열어볼 수 있는 질문 */
+  canPeek?: boolean;
 }
 
 export interface RoomState {
@@ -38,20 +38,10 @@ export interface RoomState {
   code: string;
   mode: Mode;
   questionCount: number;
-  /** 지금 결과에 남녀 인원이 보이는지 */
-  premium: boolean;
-  /** 어떻게 켜졌는지 (누가 샀는지는 서버가 보내지 않는다) */
-  premiumBy: 'oneGame' | 'lifetime' | null;
-  /** 방에 평생권을 가진 사람이 있는지 */
-  lifetimeInRoom: boolean;
-  /** 평생권 성별 공개를 켜 뒀는지 (평생권을 가진 사람이 끌 수 있음) */
-  lifetimeOn: boolean;
-  /** 결제 칸 (게임이 끝난 뒤에만): none 안 보임 / open 살 수 있음 / blocked 익명 보호로 막힘 */
+  /** 내가 이번 판 전부 볼 수 있는지 (나에게만 오는 값. 다른 사람이 샀는지는 알 수 없다) */
+  myPass: 'lifetime' | 'oneGame' | null;
+  /** 내 결제 칸: none 안 보임 / open 살 수 있음 / blocked 방에 한 성별이 1명뿐이라 막힘 */
   purchase: 'none' | 'open' | 'blocked';
-  /** 방장이 광고를 본 뒤 아직 고르지 않은 질문 수 (0 또는 1) */
-  picksLeft: number;
-  /** 방장이 광고를 보고 질문 하나를 열 수 있는지 (판마다 1번) */
-  adAvailable: boolean;
   phase: Phase;
   players: PublicPlayer[];
   questionIndex: number; // 0부터

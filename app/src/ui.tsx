@@ -62,9 +62,11 @@ const BTN_COLORS: Record<BtnKind, { bg: string; edge: string; fg: string }> = {
 const EDGE = 5;
 
 export function Button({
-  title, onPress, kind = 'primary', disabled, loading, style, textStyle, testID,
+  title, onPress, kind = 'primary', disabled, loading, style, textStyle, testID, icon,
 }: {
   title: string;
+  /** 글자 앞에 붙는 그림 */
+  icon?: ReactNode;
   onPress: () => void;
   kind?: BtnKind;
   disabled?: boolean;
@@ -100,7 +102,10 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={c.fg} />
       ) : (
-        <Text style={[s.btnText, flat && s.ghostText, { color: c.fg }, textStyle]}>{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {icon}
+          <Text style={[s.btnText, flat && s.ghostText, { color: c.fg }, textStyle]}>{title}</Text>
+        </View>
       )}
     </Pressable>
   );
