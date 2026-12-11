@@ -163,24 +163,10 @@ end $$;
 -- 질문 데이터
 -- ---------------------------------------------------------------------
 
-insert into truemask.questions (mode, body) values
-  ('common', '나는 이 방에 좋아하는 사람이 있다.'),
-  ('common', '나는 이 방에 있는 누군가에게 서운했던 적이 있다.'),
-  ('common', '나는 이 방의 누군가에게 말 못 한 비밀이 있다.'),
-  ('common', '나는 이 방의 누군가를 질투해 본 적이 있다.'),
-  ('common', '나는 이 모임에 나오기 싫었던 날이 있다.'),
-  ('common', '나는 이 방의 누군가에 대해 뒷담화를 해본 적이 있다.'),
-  ('common', '나는 이 방에서 가장 친하다고 생각하는 사람이 정해져 있다.'),
-  ('common', '나는 이 방의 누군가에게 고백받고 싶다.'),
-  ('common', '나는 이 방의 누군가와 연락을 일부러 피한 적이 있다.'),
-  ('common', '나는 이 방의 누군가에게 돈을 빌려주고 아직 못 받았다.'),
-  ('mixed', '나는 이 방의 이성 중 누군가를 이성으로 느낀 적이 있다.'),
-  ('mixed', '나는 이 방의 누군가와 사귀어도 괜찮다고 생각한다.'),
-  ('mixed', '나는 이 방의 누군가와 단둘이 만나고 싶다.'),
-  ('mixed', '나는 이 방의 누군가에게 설렌 적이 있다.'),
-  ('mixed', '나는 이 방에 내 이상형에 가까운 사람이 있다.'),
-  ('mixed', '나는 이 방의 누군가의 연애를 몰래 응원하고 있다.'),
-  ('mixed', '나는 이 방의 누군가의 SNS를 몰래 자주 본다.'),
+-- 이 목록이 질문의 전부다. 다시 실행하면 목록에 없는 질문은 지워진다
+-- (대시보드에서 추가한 질문도 지워지므로, 질문을 추가할 때는 이 목록에 넣는다).
+-- 지금은 혼성 질문만 있다. 남자끼리 · 여자끼리인 방은 질문이 없어 시작할 수 없다 (tm_start).
+with seed (mode, body) as (values
   ('mixed', '나는 지금 좋아하는 사람이 있다.'),
   ('mixed', '나는 첫눈에 반한 적이 있다.'),
   ('mixed', '나는 첫사랑을 아직 못 잊었다.'),
@@ -188,22 +174,15 @@ insert into truemask.questions (mode, body) values
   ('mixed', '나는 이 방에 있는 사람 중에 이상형이 있다.'),
   ('mixed', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.'),
   ('mixed', '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.'),
-  ('mixed', '나는 전 애인에게 미련이 남아 있다.'),
-  ('male', '나는 이 방의 누군가에게 연애 상담을 받아본 적이 있다.'),
-  ('male', '나는 이 방의 누군가보다 내가 더 잘생겼다고 생각한다.'),
-  ('male', '나는 이 방의 누군가의 여자친구(전 여자친구 포함)를 좋게 본 적이 있다.'),
-  ('male', '나는 이 방의 누군가에게 지는 게 제일 싫다.'),
-  ('male', '나는 요즘 몰래 연락하는 사람이 있다.'),
-  ('male', '나는 이 방의 누군가에게 고마운데 한 번도 말한 적 없다.'),
-  ('male', '나는 이 방의 누군가와 진지하게 싸울 뻔한 적이 있다.'),
-  ('female', '나는 이 방의 누군가에게 연애 상담을 받아본 적이 있다.'),
-  ('female', '나는 이 방의 누군가의 남자친구(전 남자친구 포함)를 좋게 본 적이 있다.'),
-  ('female', '나는 이 방의 누군가의 스타일을 따라 해본 적이 있다.'),
-  ('female', '나는 이 방의 누군가에게 말 못 한 속상함이 있다.'),
-  ('female', '나는 요즘 몰래 연락하는 사람이 있다.'),
-  ('female', '나는 이 방의 누군가에게 고마운데 한 번도 말한 적 없다.'),
-  ('female', '나는 이 방의 누군가와 단톡방 말고 따로 뒷얘기를 한 적이 있다.')
-on conflict (mode, body) do nothing;
+  ('mixed', '나는 전 애인에게 미련이 남아 있다.')
+),
+added as (
+  insert into truemask.questions (mode, body)
+  select mode, body from seed
+  on conflict (mode, body) do nothing
+)
+delete from truemask.questions q
+where not exists (select 1 from seed s where s.mode = q.mode and s.body = q.body);
 
 -- =====================================================================
 -- 내부 함수 (truemask 스키마 — 앱에서 직접 호출 불가)
@@ -780,6 +759,9 @@ begin
     ),
     question_index = 0
   where id = r.id;
+  if not exists (select 1 from questions where enabled and mode in (v_mode, 'common')) then
+    perform fail('지금은 남녀가 함께 있는 방에서만 할 수 있어요.');
+  end if;
   delete from results where room_id = r.id;
   -- 1회권과 광고로 연 질문은 판마다 새로
   delete from peeks where room_id = r.id;

@@ -59,10 +59,18 @@ const voteAll = async (ps: P[], yes: boolean[]) => {
   return s;
 };
 
+// 실제 질문은 지금 혼성뿐이라, 남자끼리 · 여자끼리 방 테스트용 질문을 잠깐 넣었다가 지운다
+const FIXTURE = '[테스트] ';
 beforeAll(async () => {
-  await db.query('select 1');
+  await db.query(
+    `insert into truemask.questions (mode, body)
+     select m, $1 || m || ' 질문 ' || i from unnest(array['male','female']) m, generate_series(1, 8) i
+     on conflict do nothing`,
+    [FIXTURE],
+  );
 });
 afterAll(async () => {
+  await db.query(`delete from truemask.questions where body like $1`, [FIXTURE + '%']);
   await db.end();
 });
 
@@ -376,6 +384,16 @@ describe('게임 진행', () => {
     const s = await pick(['M', 'M', 'M'], 'mixed');
     const { rows } = await db.query(`select body from truemask.questions where mode in ('male','common')`);
     expect(new Set(rows.map((r) => r.body)).has(s.currentQuestion)).toBe(true);
+  });
+
+  it('질문이 없는 방 구성이면 시작할 수 없다', async () => {
+    const { players } = await room(['M', 'M', 'M']);
+    await db.query(`update truemask.questions set enabled = false where mode = 'male'`);
+    try {
+      await expect(rpc('tm_start', auth(players[0]))).rejects.toThrow(/남녀가 함께/);
+    } finally {
+      await db.query(`update truemask.questions set enabled = true where mode = 'male'`);
+    }
   });
 
   it('설정은 방장만, 질문 수는 5~8로 제한', async () => {

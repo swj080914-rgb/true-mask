@@ -15,10 +15,10 @@ const QUESTION_OPTIONS = Array.from({ length: MAX_QUESTIONS - MIN_QUESTIONS + 1 
 
 /** 첫 화면에서 돌아가며 보여줄 예시 (실제 질문 목록에서 골랐다) */
 const TEASERS = [
-  { q: '이 방에 좋아하는 사람이 있다', yes: 3, total: 6 },
-  { q: '이 방의 누군가를 질투해 본 적이 있다', yes: 5, total: 7 },
-  { q: '이 방의 누군가에게 말 못 한 비밀이 있다', yes: 4, total: 5 },
-  { q: '이 모임에 나오기 싫었던 날이 있다', yes: 2, total: 6 },
+  { q: '지금 우리 중 한 명 이상에게 끌린다', yes: 3, total: 6 },
+  { q: '첫사랑을 아직 못 잊었다', yes: 5, total: 7 },
+  { q: '이 방에 있는 사람 중에 이상형이 있다', yes: 4, total: 5 },
+  { q: '전 애인에게 미련이 남아 있다', yes: 2, total: 6 },
 ];
 
 const NATIVE_DRIVER = Platform.OS !== 'web';
