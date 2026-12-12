@@ -242,7 +242,7 @@ const s = StyleSheet.create({
   codeInput: { fontFamily: DISPLAY_FONT, fontSize: 32, letterSpacing: 10, textAlign: 'center', fontWeight: '400' },
   hint: { color: C.sub, fontSize: 12, marginTop: 10 },
   lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
-  lockIcon: { width: 18, height: 18 * (147 / 143) },
+  lockIcon: { width: 14, height: 14 * (88 / 76) }, // lock.png 가로 76 / 세로 88
   offline: { color: C.sub, textAlign: 'center' },
   lifeBody: { color: C.text, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14 },
   lifeNote: { color: C.sub, fontSize: 13, textAlign: 'center', marginTop: 6 },
