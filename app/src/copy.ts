@@ -5,8 +5,8 @@
  */
 
 export const PRICE = {
-  oneGame: '₩1,100',
-  lifetime: '₩5,500',
+  oneGame: '₩2,200',
+  lifetime: '₩7,500',
 };
 
 export const COPY = {

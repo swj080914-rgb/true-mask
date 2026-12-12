@@ -80,8 +80,8 @@ cd supabase && npm install && DATABASE_URL=postgres://postgres@localhost:5432/po
 | 방법 | 가격 | 어디서 | 내용 |
 |---|---|---|---|
 | 보상형 광고 | 광고 1편 | 최종 결과 → 질문의 잠긴 줄 누르기 | **누구나**, 광고 1편 = 질문 1개 (나만) |
-| 1회권 (소모성) | ₩1,100 | 최종 결과 (위쪽 버튼 또는 질문 누르기) | 이번 판 **모든 질문**, 나만. “한 판 더”를 누르면 꺼짐 |
-| GOLD MASK (평생권, 비소모성) | ₩5,500 | 홈 화면 GOLD MASK 버튼, 최종 결과 선택창 | 모든 혼성 게임의 최종 결과를 **자동으로 나만** 전부 보기 (`GOLD MASK 사용 중` 표시) + **광고 제거** |
+| 1회권 (소모성) | ₩2,200 | 최종 결과 (위쪽 버튼 또는 질문 누르기) | 이번 판 **모든 질문**, 나만. “한 판 더”를 누르면 꺼짐 |
+| GOLD MASK (평생권, 비소모성) | ₩7,500 | 홈 화면 GOLD MASK 버튼, 최종 결과 선택창 | 모든 혼성 게임의 최종 결과를 **자동으로 나만** 전부 보기 (`GOLD MASK 사용 중` 표시) + **광고 제거** |
 | 배너 광고 | – | 홈 · 대기실 · 최종 결과 화면 맨 아래 | GOLD MASK면 안 나옴. 투표·결과 공개 화면에는 넣지 않음 (잘못 누름 방지) |
 
 - **게임 중에는 아무것도 보여주지도, 팔지도 않습니다** (GOLD MASK 포함). 모든 질문이 끝난 **최종 결과**에서만 질문마다 `“예”에 남녀 둘 다 있을까? · 눌러서 나만 보기`가 나옵니다.
@@ -91,7 +91,7 @@ cd supabase && npm install && DATABASE_URL=postgres://postgres@localhost:5432/po
 - **웹:** 인앱결제와 광고는 앱에서만 됩니다. 배포된 웹에서는 “앱에서 할 수 있어요” 안내만 나오고 배너도 없습니다 (로컬 개발 중에는 웹에서도 가짜 결제·가짜 광고로 시험 가능).
 - **광고는 지금 가짜입니다.** 보상형 광고는 5초짜리 테스트 화면(`app/src/RewardedAd.tsx`)이 끝나면 `mock-ad:<무작위>`를 서버(`tm_peek`)가 받아줍니다 (한 번 쓴 토큰은 다시 못 씀). 배너는 `app/src/BannerAd.tsx`의 회색 자리입니다. 출시 전에 `react-native-google-mobile-ads`로 바꾸고(개발 빌드 필요, Expo Go에서는 안 됨), 보상형 광고는 AdMob 서버 확인(SSV) 콜백을 Edge Function으로 받아 확인합니다.
 - **결제도 지금은 개발용 가짜입니다.** 1회권은 `mock-receipt:<무작위>`(한 번 쓴 영수증은 다시 못 씀), 평생권은 `mock-lifetime`을 서버가 받아줍니다. 출시 전에 할 일:
-  1. `app/src/purchases.ts`를 RevenueCat(`react-native-purchases`)으로 교체합니다. 상품 2개: 소모성(1회권 ₩1,100), 비소모성(평생권 ₩5,500, entitlement `lifetime`). 로그인 없이 스토어 계정 + “구매 복원”으로 평생권을 되찾습니다.
+  1. `app/src/purchases.ts`를 RevenueCat(`react-native-purchases`)으로 교체합니다. 상품 2개: 소모성(1회권 ₩2,200), 비소모성(평생권 ₩7,500, entitlement `lifetime`). 로그인 없이 스토어 계정 + “구매 복원”으로 평생권을 되찾습니다.
   2. 영수증과 평생권을 RevenueCat으로 검증하는 Supabase Edge Function을 만듭니다.
   3. `truemask.config` 테이블의 `allow_mock_premium`을 `false`로 바꿉니다.
 
