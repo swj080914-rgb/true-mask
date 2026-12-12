@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type Gender } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, Label, ModeGuide, Segmented } from '../ui';
@@ -7,6 +7,8 @@ import { Mascot } from '../Mascot';
 import { COPY } from '../copy';
 import { PURCHASES_AVAILABLE } from '../purchases';
 import { GoldMask, GoldMaskHint, useGoldMaskToggle } from '../GoldMask';
+
+const LOCK_IMG = require('../../assets/lock.png');
 
 const QUESTION_OPTIONS = Array.from({ length: MAX_QUESTIONS - MIN_QUESTIONS + 1 }, (_, i) => {
   const n = MIN_QUESTIONS + i;
@@ -98,7 +100,10 @@ export function HomeScreen({ game }: { game: Game }) {
           maxLength={12}
           style={s.input}
         />
-        <Text style={[s.hint, { marginTop: 0, marginBottom: 12 }]}>🔒 투표 결과엔 이름이 나오지 않아요.</Text>
+        <View style={s.lockRow}>
+          <Image source={LOCK_IMG} style={s.lockIcon} resizeMode="contain" />
+          <Text style={[s.hint, { marginTop: 0 }]}>투표 결과엔 이름이 나오지 않아요.</Text>
+        </View>
 
         <Label>성별</Label>
         <Segmented
@@ -236,6 +241,8 @@ const s = StyleSheet.create({
   },
   codeInput: { fontFamily: DISPLAY_FONT, fontSize: 32, letterSpacing: 10, textAlign: 'center', fontWeight: '400' },
   hint: { color: C.sub, fontSize: 12, marginTop: 10 },
+  lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
+  lockIcon: { width: 18, height: 18 * (147 / 143) },
   offline: { color: C.sub, textAlign: 'center' },
   lifeBody: { color: C.text, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14 },
   lifeNote: { color: C.sub, fontSize: 13, textAlign: 'center', marginTop: 6 },
