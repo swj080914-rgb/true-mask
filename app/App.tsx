@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +13,8 @@ import { FinishedScreen } from './src/screens/FinishedScreen';
 import { Intro } from './src/Intro';
 import { BannerAd } from './src/BannerAd';
 import { ADS_AVAILABLE } from './src/purchases';
+import { COPY } from './src/copy';
+import type { RoomState } from './src/protocol';
 
 // 웹: 한글이 단어 중간에서 줄바꿈되지 않게 (예: "서운 / 한"). 너무 긴 단어만 어쩔 수 없이 자른다.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -33,6 +35,26 @@ export default function App() {
   const ready = (fontsLoaded || !!fontError) && !game.restoring;
   const [introDone, setIntroDone] = useState(false);
   const finishIntro = useCallback(() => setIntroDone(true), []);
+
+  // 방 상태가 바뀔 때 알려줄 것: 방장이 나에게 넘어옴 / 인원이 줄어 게임이 멈추고 대기실로 돌아감
+  const [notice, setNotice] = useState<string | null>(null);
+  const prevRef = useRef<RoomState | null>(null);
+  useEffect(() => {
+    const prev = prevRef.current;
+    prevRef.current = state;
+    if (!prev || !state || prev.roomId !== state.roomId) return;
+    const hostOf = (s: RoomState) => s.players.find((p) => p.isHost)?.id;
+    if (prev.phase !== 'lobby' && prev.phase !== 'finished' && state.phase === 'lobby') {
+      setNotice(COPY.noticeBackToLobby);
+    } else if (hostOf(prev) !== game.playerId && hostOf(state) === game.playerId) {
+      setNotice(COPY.noticeNowHost);
+    }
+  }, [state, game.playerId]);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   // 준비되면 정지된 로딩 화면을 내리고, 그 자리에서 Intro 가 이어서 윙크한다
   useEffect(() => {
@@ -66,6 +88,11 @@ export default function App() {
           </ScrollView>
         </KeyboardAvoidingView>
         {showBanner && <BannerAd />}
+        {notice && !game.error && (
+          <Pressable testID="notice" style={s.notice} onPress={() => setNotice(null)}>
+            <Text style={s.noticeText}>{notice}</Text>
+          </Pressable>
+        )}
         {game.error && (
           <Pressable testID="error" style={s.toast} onPress={game.clearError}>
             <Text style={s.toastText}>{game.error}</Text>
@@ -90,5 +117,10 @@ const s = StyleSheet.create({
     padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10,
   },
   toastText: { color: '#fff', flex: 1, fontWeight: '600' },
+  notice: {
+    position: 'absolute', left: 16, right: 16, top: 12, backgroundColor: C.card, borderRadius: 16, borderWidth: 2,
+    borderColor: C.gold, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center',
+  },
+  noticeText: { color: C.text, fontWeight: '800', fontSize: 15, textAlign: 'center', lineHeight: 22 },
   toastClose: { color: '#fff', opacity: 0.8 },
 });

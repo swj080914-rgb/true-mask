@@ -48,6 +48,9 @@ export const COPY = {
   secretTitle: '본 건 나만 알고 있기',
   secretBody: '본 결과는 아무에게도 말하지 말아 주세요.',
   secretLimit: '남자나 여자가 1명뿐인 방에선\n익명 보호를 위해 작동하지 않아요.',
+  // 게임 중 알림 (화면 위에 5초 동안)
+  noticeNowHost: '👑 방장이 자리를 비워서\n이제 내가 방장이에요',
+  noticeBackToLobby: '인원이 3명보다 적어져서\n대기실로 돌아왔어요',
   payConfirm: '결제하기',
   payCancel: '취소',
 
