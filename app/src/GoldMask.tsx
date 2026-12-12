@@ -1,8 +1,13 @@
-import { Image, Pressable } from 'react-native';
+import { useState } from 'react';
+import { Image, Modal, Pressable, StyleSheet, Text } from 'react-native';
+import type { Game } from './useGame';
+import { Button, C } from './ui';
+import { COPY } from './copy';
 
 const ON_IMG = require('../assets/gold-mask.png');
 const OFF_IMG = require('../assets/gold-mask-off.png'); // 같은 그림을 회색으로
 const ICON_IMG = require('../assets/gold-mask-icon.png'); // 왕관 쓴 가면만
+const ICON_OFF_IMG = require('../assets/gold-mask-icon-off.png'); // 같은 그림을 회색으로
 const BADGE_RATIO = 632 / 464; // gold-mask.png 가로 / 세로
 const ICON_RATIO = 308 / 230; // gold-mask-icon.png 가로 / 세로
 
@@ -36,9 +41,58 @@ export function GoldMask({ on, size = 'lg', onPress, testID }: {
 export function GoldMaskIcon({ width = 34, off }: { width?: number; off?: boolean }) {
   return (
     <Image
-      source={ICON_IMG}
-      style={[{ width, height: width / ICON_RATIO }, off && { opacity: 0.4 }]}
+      source={off ? ICON_OFF_IMG : ICON_IMG}
+      style={{ width, height: width / ICON_RATIO }}
       resizeMode="contain"
     />
   );
 }
+
+/**
+ * GOLD MASK 켜기 / 끄기: 누르면 바로 바꾸지 않고 확인창을 띄운다.
+ * ask() 를 버튼의 onPress 에 걸고, ui 를 화면 어딘가에 넣는다.
+ */
+export function useGoldMaskToggle(game: Game) {
+  const [asking, setAsking] = useState(false);
+  const turnOff = game.lifetimeOn; // 지금 켜져 있으면 "끌까요?"
+  const close = () => setAsking(false);
+  const ui = (
+    <Modal visible={asking} transparent animationType="fade" onRequestClose={close}>
+      <Pressable style={s.backdrop} onPress={close}>
+        <Pressable testID="gold-confirm" style={s.dialog} onPress={() => {}}>
+          <GoldMask on={!turnOff} size="sm" />
+          <Text style={s.title}>{turnOff ? COPY.confirmOffTitle : COPY.confirmOnTitle}</Text>
+          <Text style={s.body}>{turnOff ? COPY.confirmOffBody : COPY.confirmOnBody}</Text>
+          <Button
+            testID="gold-confirm-yes"
+            kind={turnOff ? 'secondary' : 'gold'}
+            title={turnOff ? COPY.confirmOffYes : COPY.confirmOnYes}
+            onPress={() => {
+              game.setLifetimeOn(!turnOff);
+              close();
+            }}
+            style={{ marginTop: 18, alignSelf: 'stretch' }}
+          />
+          <Button testID="gold-confirm-cancel" kind="ghost" title={COPY.confirmCancel} onPress={close} style={{ alignSelf: 'stretch' }} />
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+  return { ask: () => setAsking(true), ui };
+}
+
+/** GOLD MASK 아래에 작게: 눌러서 끄기 / 눌러서 켜기 */
+export function GoldMaskHint({ on }: { on: boolean }) {
+  return <Text testID="gold-mask-hint" style={s.hint}>{on ? COPY.tapToTurnOff : COPY.tapToTurnOn}</Text>;
+}
+
+const s = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(5,3,12,0.75)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  dialog: {
+    backgroundColor: C.card, borderRadius: 24, borderWidth: 2, borderColor: C.cardBorder, padding: 22,
+    width: '100%', maxWidth: 360, alignItems: 'center',
+  },
+  title: { color: C.text, fontSize: 19, fontWeight: '900', marginTop: 14, textAlign: 'center' },
+  body: { color: C.sub, fontSize: 14, lineHeight: 20, marginTop: 8, textAlign: 'center' },
+  hint: { color: C.sub, fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 6 },
+});

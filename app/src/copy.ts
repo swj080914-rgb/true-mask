@@ -59,11 +59,17 @@ export const COPY = {
   // ── 내가 열어 둔 상태 표시 (나에게만 보임) ────────────────────
   myLifetime: 'GOLD MASK 사용 중',
   myLifetimeOff: 'GOLD MASK 꺼짐',
-  lifetimeTurnOff: '끄기',
-  lifetimeTurnOn: '켜기',
-  // 홈 화면 GOLD MASK 아래 한 줄 (가진 사람에게만)
-  homeLifetimeOn: 'GOLD MASK 켜짐 · 눌러서 끄기',
-  homeLifetimeOff: 'GOLD MASK 꺼짐 · 눌러서 켜기',
+  // GOLD MASK 아래 작은 안내 (가진 사람에게만)
+  tapToTurnOff: '눌러서 끄기',
+  tapToTurnOn: '눌러서 켜기',
+  // 켜고 끌 때 뜨는 확인창
+  confirmOffTitle: 'GOLD MASK를 끌까요?',
+  confirmOffBody: '끄면 나도 “예”에 남녀가 섞였는지\n볼 수 없어요. 언제든 다시 켤 수 있어요.', // \n 은 줄바꿈
+  confirmOffYes: '끄기',
+  confirmOnTitle: 'GOLD MASK를 켤까요?',
+  confirmOnBody: '켜면 혼성 게임 최종 결과에서 “예”에\n남녀가 섞였는지 나만 볼 수 있어요.',
+  confirmOnYes: '켜기',
+  confirmCancel: '취소',
 
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
   homeLifetimeBody: '남녀 섞임 언제나 보기 (나만) + 광고 제거',

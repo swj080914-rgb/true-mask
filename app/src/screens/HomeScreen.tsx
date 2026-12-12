@@ -6,7 +6,7 @@ import { Button, C, Card, Character, DISPLAY_FONT, Label, ModeGuide, Segmented }
 import { Mascot } from '../Mascot';
 import { COPY } from '../copy';
 import { PURCHASES_AVAILABLE } from '../purchases';
-import { GoldMask } from '../GoldMask';
+import { GoldMask, GoldMaskHint, useGoldMaskToggle } from '../GoldMask';
 
 const QUESTION_OPTIONS = Array.from({ length: MAX_QUESTIONS - MIN_QUESTIONS + 1 }, (_, i) => {
   const n = MIN_QUESTIONS + i;
@@ -165,6 +165,7 @@ export function HomeScreen({ game }: { game: Game }) {
 function LifetimeCard({ game }: { game: Game }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const toggle = useGoldMaskToggle(game);
   const close = () => {
     setOpen(false);
     setNote(null);
@@ -175,13 +176,10 @@ function LifetimeCard({ game }: { game: Game }) {
         testID="home-gold-mask"
         on={game.lifetime && game.lifetimeOn}
         // 가진 사람은 눌러서 켜고 끈다. 없으면 구매창
-        onPress={game.lifetime ? () => game.setLifetimeOn(!game.lifetimeOn) : () => setOpen(true)}
+        onPress={game.lifetime ? toggle.ask : () => setOpen(true)}
       />
-      {game.lifetime && (
-        <Text testID="home-gold-mask-state" style={[s.lifeToggle, !game.lifetimeOn && s.lifeToggleOff]}>
-          {game.lifetimeOn ? COPY.homeLifetimeOn : COPY.homeLifetimeOff}
-        </Text>
-      )}
+      {game.lifetime && <GoldMaskHint on={game.lifetimeOn} />}
+      {toggle.ui}
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
         <Pressable style={s.backdrop} onPress={close}>
           <Pressable style={s.sheet} onPress={() => {}}>
@@ -240,8 +238,6 @@ const s = StyleSheet.create({
   hint: { color: C.sub, fontSize: 12, marginTop: 10 },
   offline: { color: C.sub, textAlign: 'center' },
   lifeBody: { color: C.text, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14 },
-  lifeToggle: { color: C.gold, fontSize: 13, fontWeight: '800', textAlign: 'center', marginTop: 8 },
-  lifeToggleOff: { color: C.sub },
   lifeNote: { color: C.sub, fontSize: 13, textAlign: 'center', marginTop: 6 },
   backdrop: { flex: 1, backgroundColor: 'rgba(5,3,12,0.7)', justifyContent: 'flex-end' },
   sheet: {
