@@ -388,9 +388,21 @@ describe('게임 진행', () => {
 
   it('질문이 없는 방 구성이면 시작할 수 없다', async () => {
     const { players } = await room(['M', 'M', 'M']);
-    await db.query(`update truemask.questions set enabled = false where mode = 'male'`);
+    await db.query(`update truemask.questions set enabled = false where mode in ('male', 'common')`);
     try {
       await expect(rpc('tm_start', auth(players[0]))).rejects.toThrow(/남녀가 함께/);
+    } finally {
+      await db.query(`update truemask.questions set enabled = true where mode in ('male', 'common')`);
+    }
+  });
+
+  it('질문이 설정보다 적으면 진행 표시는 실제 질문 수를 따른다', async () => {
+    const { players } = await room(['M', 'M', 'M'], 'mixed', 8);
+    await db.query(`update truemask.questions set enabled = false where mode = 'male'`);
+    try {
+      const { rows } = await db.query(`select count(*)::int n from truemask.questions where mode = 'common'`);
+      const s = await rpc('tm_start', auth(players[0]));
+      expect(s.questionCount).toBe(Math.min(8, rows[0].n));
     } finally {
       await db.query(`update truemask.questions set enabled = true where mode = 'male'`);
     }

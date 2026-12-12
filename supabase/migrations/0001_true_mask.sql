@@ -165,16 +165,17 @@ end $$;
 
 -- 이 목록이 질문의 전부다. 다시 실행하면 목록에 없는 질문은 지워진다
 -- (대시보드에서 추가한 질문도 지워지므로, 질문을 추가할 때는 이 목록에 넣는다).
--- 지금은 혼성 질문만 있다. 남자끼리 · 여자끼리인 방은 질문이 없어 시작할 수 없다 (tm_start).
+-- common 은 모든 방에, mixed 는 남녀가 섞인 방에만 나온다.
 with seed (mode, body) as (values
-  ('mixed', '나는 지금 좋아하는 사람이 있다.'),
-  ('mixed', '나는 첫눈에 반한 적이 있다.'),
-  ('mixed', '나는 첫사랑을 아직 못 잊었다.'),
   ('mixed', '나는 지금 우리 중 한 명 이상에게 끌린다.'),
   ('mixed', '나는 이 방에 있는 사람 중에 이상형이 있다.'),
-  ('mixed', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.'),
   ('mixed', '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.'),
-  ('mixed', '나는 전 애인에게 미련이 남아 있다.')
+  ('common', '나는 지금 좋아하는 사람이 있다.'),
+  ('common', '나는 첫눈에 반한 적이 있다.'),
+  ('common', '나는 첫사랑을 아직 못 잊었다.'),
+  ('common', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.'),
+  ('common', '나는 전 애인에게 미련이 남아 있다.'),
+  ('common', '나는 여기 있는 사람한테 서운한 적이 있다.')
 ),
 added as (
   insert into truemask.questions (mode, body)
@@ -491,7 +492,9 @@ as $$
     'version', (select version from public.tm_room_signals s where s.room_id = r.id),
     'code', r.code,
     'mode', r.mode,
-    'questionCount', r.question_count,
+    -- 시작한 뒤에는 실제로 뽑힌 질문 수 (질문이 설정보다 적은 방 구성일 수 있다)
+    'questionCount', case when r.phase = 'lobby' then r.question_count
+                          else coalesce(array_length(r.questions, 1), r.question_count) end,
     'myPass', case when has_pass(r, me) then case when me.lifetime then 'lifetime' else 'oneGame' end end,
     'purchase', purchase_status(r, me),
     'phase', r.phase,
