@@ -235,8 +235,19 @@ describe('게임 진행', () => {
     const s = await playToEnd(players, [true, true, false, true]);
     expect(s.purchase).toBe('blocked');
     expect(qs(s).some((h: any) => h.canPeek)).toBe(false);
-    await expect(rpc('tm_unlock_premium', { ...auth(players[0]), p_receipt: receipt() })).rejects.toThrow(/1명뿐/);
-    await expect(rpc('tm_peek', { ...auth(players[0]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/1명뿐/);
+    await expect(rpc('tm_unlock_premium', { ...auth(players[0]), p_receipt: receipt() })).rejects.toThrow(/2명 이하/);
+    await expect(rpc('tm_peek', { ...auth(players[0]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/2명 이하/);
+  });
+
+  it('남녀가 2명씩이어도 막힌다: 같은 성별끼리 자기 답을 빼면 상대 답이 보이므로', async () => {
+    const { players } = await room(['M', 'F', 'M', 'F']);
+    await rpc('tm_claim_lifetime', { ...auth(players[2]), p_receipt: 'mock-lifetime' });
+    await rpc('tm_start', auth(players[0]));
+    const s = await playToEnd(players, [true, true, false, false]);
+    expect(s.purchase).toBe('blocked');
+    await expect(rpc('tm_peek', { ...auth(players[0]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/2명 이하/);
+    const g = await rpc('tm_sync', auth(players[2]));
+    expect(qs(g).every((h: any) => h.genderHidden && !h.yesGenders && !h.canPeek)).toBe(true);
   });
 
   it('한 성별이 1명뿐인 방은 GOLD MASK가 있어도 아무것도 보이지 않는다', async () => {
@@ -346,7 +357,7 @@ describe('게임 진행', () => {
     expect(s.phase).toBe('finished');
     expect(s.purchase).toBe('blocked');
     expect(qs(s).some((h: any) => h.canPeek)).toBe(false);
-    await expect(rpc('tm_peek', { ...auth(a.players[1]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/1명뿐/);
+    await expect(rpc('tm_peek', { ...auth(a.players[1]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/2명 이하/);
   });
 
   it('질문 수만큼 진행 후 종료, 질문은 중복 없음, 모드 질문만 사용', async () => {
