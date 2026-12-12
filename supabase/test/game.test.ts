@@ -386,6 +386,22 @@ describe('게임 진행', () => {
     expect(new Set(rows.map((r) => r.body)).has(s.currentQuestion)).toBe(true);
   });
 
+  it('마지막 고정 질문은 매 판 마지막에 한 번만 나온다', async () => {
+    const { rows } = await db.query(`select body from truemask.questions where is_last and enabled`);
+    const last = rows[0].body;
+    const { players } = await room(['M', 'F', 'F'], 'mixed', 5);
+    let s = await rpc('tm_start', auth(players[0]));
+    const asked: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      s = await voteAll(players, [true, false, true]);
+      asked.push(s.currentQuestion);
+      s = await rpc('tm_next', auth(players[0]));
+    }
+    expect(s.phase).toBe('finished');
+    expect(asked[4]).toBe(last);
+    expect(asked.filter((q) => q === last)).toHaveLength(1);
+  });
+
   it('질문이 없는 방 구성이면 시작할 수 없다', async () => {
     const { players } = await room(['M', 'M', 'M']);
     await db.query(`update truemask.questions set enabled = false where mode in ('male', 'common')`);

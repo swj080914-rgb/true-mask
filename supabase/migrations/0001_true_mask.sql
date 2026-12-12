@@ -96,6 +96,8 @@ create table if not exists truemask.questions (
   enabled boolean not null default true,
   unique (mode, body)
 );
+-- 매 판 마지막에 고정으로 나오는 질문 (랜덤으로는 뽑히지 않는다)
+alter table truemask.questions add column if not exists is_last boolean not null default false;
 
 -- 같은 IP에서 짧은 시간에 너무 많이 방을 만들거나 입장 시도하는 것을 막기 위한 기록 (1시간 뒤 삭제)
 create table if not exists truemask.rate_events (
@@ -165,22 +167,24 @@ end $$;
 
 -- 이 목록이 질문의 전부다. 다시 실행하면 목록에 없는 질문은 지워진다
 -- (대시보드에서 추가한 질문도 지워지므로, 질문을 추가할 때는 이 목록에 넣는다).
--- common 은 모든 방에, mixed 는 남녀가 섞인 방에만 나온다.
-with seed (mode, body) as (values
-  ('mixed', '나는 지금 우리 중 한 명 이상에게 끌린다.'),
-  ('mixed', '나는 이 방에 있는 사람 중에 이상형이 있다.'),
-  ('mixed', '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.'),
-  ('common', '나는 지금 좋아하는 사람이 있다.'),
-  ('common', '나는 첫눈에 반한 적이 있다.'),
-  ('common', '나는 첫사랑을 아직 못 잊었다.'),
-  ('common', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.'),
-  ('common', '나는 전 애인에게 미련이 남아 있다.'),
-  ('common', '나는 여기 있는 사람한테 서운한 적이 있다.')
+-- common 은 모든 방에, mixed 는 남녀가 섞인 방에만 나온다. 세 번째 값이 true 면 매 판 마지막 고정 질문.
+with seed (mode, body, is_last) as (values
+  ('mixed', '나는 지금 우리 중 한 명 이상에게 끌린다.', false),
+  ('mixed', '나는 이 방에 있는 사람 중에 이상형이 있다.', false),
+  ('mixed', '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.', false),
+  ('common', '나는 지금 좋아하는 사람이 있다.', false),
+  ('common', '나는 첫눈에 반한 적이 있다.', false),
+  ('common', '나는 첫사랑을 아직 못 잊었다.', false),
+  ('common', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.', false),
+  ('common', '나는 전 애인에게 미련이 남아 있다.', false),
+  ('common', '나는 여기 있는 사람한테 서운한 적이 있다.', false),
+  ('common', '나는 친구의 애인을 좋아한 적이 있다.', false),
+  ('common', '나는 오늘 게임하면서 거짓말한 적이 있다.', true)
 ),
 added as (
-  insert into truemask.questions (mode, body)
-  select mode, body from seed
-  on conflict (mode, body) do nothing
+  insert into truemask.questions (mode, body, is_last)
+  select mode, body, is_last from seed
+  on conflict (mode, body) do update set is_last = excluded.is_last
 )
 delete from truemask.questions q
 where not exists (select 1 from seed s where s.mode = q.mode and s.body = q.body);
@@ -737,6 +741,7 @@ declare
   p players := enter(p_player, p_secret);
   r rooms := assert_host(p);
   v_mode text;
+  v_last text;
 begin
   if r.phase <> 'lobby' then perform fail('이미 진행 중이에요.'); end if;
   if (select count(*) from players where room_id = r.id and last_seen > online_since()) < 3 then
@@ -751,15 +756,20 @@ begin
          end
     into v_mode
     from players where room_id = r.id;
+  -- 마지막 고정 질문 (있으면 랜덤 질문 뒤에 붙인다)
+  select body into v_last from questions
+   where enabled and is_last and mode in (v_mode, 'common')
+   order by id limit 1;
   update rooms set
     mode = v_mode,
     questions = array(
       select body from questions
-      where enabled and mode in (v_mode, 'common')
+      where enabled and not is_last and mode in (v_mode, 'common')
+        and body is distinct from v_last
       group by body
       order by random()
-      limit r.question_count
-    ),
+      limit r.question_count - (v_last is not null)::int
+    ) || case when v_last is null then '{}'::text[] else array[v_last] end,
     question_index = 0
   where id = r.id;
   if not exists (select 1 from questions where enabled and mode in (v_mode, 'common')) then
