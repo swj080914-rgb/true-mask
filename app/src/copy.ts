@@ -58,6 +58,12 @@ export const COPY = {
 
   // ── 내가 열어 둔 상태 표시 (나에게만 보임) ────────────────────
   myLifetime: 'GOLD MASK 사용 중',
+  myLifetimeOff: 'GOLD MASK 꺼짐',
+  lifetimeTurnOff: '끄기',
+  lifetimeTurnOn: '켜기',
+  // 홈 화면 GOLD MASK 아래 한 줄 (가진 사람에게만)
+  homeLifetimeOn: 'GOLD MASK 켜짐 · 눌러서 끄기',
+  homeLifetimeOff: 'GOLD MASK 꺼짐 · 눌러서 켜기',
 
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
   homeLifetimeBody: '남녀 섞임 언제나 보기 (나만) + 광고 제거',

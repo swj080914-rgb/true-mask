@@ -10,8 +10,10 @@ import { COPY } from '../copy';
 
 export function FinishedScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
   const peek = usePeekFlow(game, state);
-  const open = state.purchase === 'open';
-  const blocked = state.purchase === 'blocked';
+  // GOLD MASK를 가졌는데 꺼 둔 사람에게는 사라고 하지 않는다 (켜기만 하면 되므로)
+  const ownerOff = game.lifetime && !game.lifetimeOn;
+  const open = state.purchase === 'open' && !ownerOff;
+  const blocked = state.purchase === 'blocked' && !ownerOff;
 
   return (
     <View style={s.wrap}>
@@ -33,10 +35,10 @@ export function FinishedScreen({ game, state, isHost }: { game: Game; state: Roo
           )}
         </Card>
       )}
-      <PremiumCard state={state} />
+      <PremiumCard game={game} />
 
       {state.history.map((r, i) => (
-        <ResultView key={i} result={r} compact action={<GenderLine testID={`lock-${i}`} result={r} onPeek={() => peek.open(i)} />} />
+        <ResultView key={i} result={r} compact action={<GenderLine testID={`lock-${i}`} result={r} onPeek={ownerOff ? undefined : () => peek.open(i)} />} />
       ))}
 
       {peek.ui}

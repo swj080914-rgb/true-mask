@@ -26,8 +26,12 @@ export interface Game {
   joinRoom: (p: { code: string; nickname: string; gender: Gender }) => Promise<boolean>;
   leave: () => void;
   updateSettings: (p: { mode?: Mode; questionCount?: number }) => void;
-  /** 이 폰에 평생권이 있는지 */
+  /** 이 폰에 평생권이 있는지 (샀는지) */
   lifetime: boolean;
+  /** 평생권을 켜 두었는지. 꺼 두면 나도 남녀 섞임을 보지 않는다 (광고는 계속 안 나온다) */
+  lifetimeOn: boolean;
+  /** GOLD MASK 켜기 / 끄기 (가진 사람만) */
+  setLifetimeOn: (on: boolean) => void;
   /** 1회권 구매 → 나만 이번 판 전부 보기 */
   buyOneGame: () => Promise<boolean>;
   /** 평생권 구매 (홈·결과 화면) → 방에 있으면 바로 나에게 적용 */
@@ -61,13 +65,20 @@ export function useGame(): Game {
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [lifetime, setLifetime] = useState(false);
+  const [lifetimeOn, setLifetimeOnState] = useState(true);
+  /** 서버에 알릴 값: 가졌고 + 켜 두었을 때만 true */
   const lifetimeRef = useRef(false);
+  const ownedRef = useRef(false);
+  const onRef = useRef(true);
 
   useEffect(() => {
-    void purchases.hasLifetime().then((v) => {
-      lifetimeRef.current = v;
-      setLifetime(v);
-      if (v) void claimLifetime();
+    void Promise.all([purchases.hasLifetime(), purchases.isLifetimeOn()]).then(([owned, on]) => {
+      ownedRef.current = owned;
+      onRef.current = on;
+      lifetimeRef.current = owned && on;
+      setLifetime(owned);
+      setLifetimeOnState(on);
+      if (owned && on) void claimLifetime();
     });
   }, []);
 
@@ -256,8 +267,23 @@ export function useGame(): Game {
       const receipt = await purchases.buyOneGame();
       return receipt ? act('tm_unlock_premium', { p_receipt: receipt }) : false;
     },
+    lifetimeOn,
+    setLifetimeOn: (on) => {
+      if (!ownedRef.current) return;
+      onRef.current = on;
+      lifetimeRef.current = on;
+      setLifetimeOnState(on);
+      void purchases.saveLifetimeOn(on);
+      if (on) void claimLifetime();
+      else if (auth()) void act('tm_release_lifetime');
+    },
     buyLifetime: async () => {
       if (!(await purchases.buyLifetime())) return false;
+      // 새로 사면 켜진 상태로 시작
+      ownedRef.current = true;
+      onRef.current = true;
+      void purchases.saveLifetimeOn(true);
+      setLifetimeOnState(true);
       lifetimeRef.current = true;
       setLifetime(true);
       const a = auth();
@@ -266,7 +292,8 @@ export function useGame(): Game {
     restoreLifetime: async () => {
       const v = await purchases.restoreLifetime();
       if (v) {
-        lifetimeRef.current = true;
+        ownedRef.current = true;
+        lifetimeRef.current = onRef.current;
         setLifetime(true);
         void claimLifetime();
       }

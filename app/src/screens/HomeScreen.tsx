@@ -171,7 +171,17 @@ function LifetimeCard({ game }: { game: Game }) {
   };
   return (
     <View style={{ marginTop: 16 }}>
-      <GoldMask testID="home-gold-mask" on={game.lifetime} onPress={game.lifetime ? undefined : () => setOpen(true)} />
+      <GoldMask
+        testID="home-gold-mask"
+        on={game.lifetime && game.lifetimeOn}
+        // 가진 사람은 눌러서 켜고 끈다. 없으면 구매창
+        onPress={game.lifetime ? () => game.setLifetimeOn(!game.lifetimeOn) : () => setOpen(true)}
+      />
+      {game.lifetime && (
+        <Text testID="home-gold-mask-state" style={[s.lifeToggle, !game.lifetimeOn && s.lifeToggleOff]}>
+          {game.lifetimeOn ? COPY.homeLifetimeOn : COPY.homeLifetimeOff}
+        </Text>
+      )}
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
         <Pressable style={s.backdrop} onPress={close}>
           <Pressable style={s.sheet} onPress={() => {}}>
@@ -230,6 +240,8 @@ const s = StyleSheet.create({
   hint: { color: C.sub, fontSize: 12, marginTop: 10 },
   offline: { color: C.sub, textAlign: 'center' },
   lifeBody: { color: C.text, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14 },
+  lifeToggle: { color: C.gold, fontSize: 13, fontWeight: '800', textAlign: 'center', marginTop: 8 },
+  lifeToggleOff: { color: C.sub },
   lifeNote: { color: C.sub, fontSize: 13, textAlign: 'center', marginTop: 6 },
   backdrop: { flex: 1, backgroundColor: 'rgba(5,3,12,0.7)', justifyContent: 'flex-end' },
   sheet: {

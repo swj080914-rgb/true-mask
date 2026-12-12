@@ -37,6 +37,20 @@ export const ADS_AVAILABLE = PURCHASES_AVAILABLE;
 export const mockAdToken = () => `mock-ad:${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 const LIFETIME_KEY = 'truemask.lifetime';
+/** GOLD MASK를 가진 사람이 잠시 꺼 뒀는지 (이 폰에 기억. 기본은 켜짐) */
+const LIFETIME_OFF_KEY = 'truemask.lifetime.off';
+
+export async function isLifetimeOn(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(LIFETIME_OFF_KEY)) !== '1';
+  } catch {
+    return true;
+  }
+}
+
+export async function saveLifetimeOn(on: boolean): Promise<void> {
+  await (on ? AsyncStorage.removeItem(LIFETIME_OFF_KEY) : AsyncStorage.setItem(LIFETIME_OFF_KEY, '1')).catch(() => {});
+}
 export const LIFETIME_RECEIPT = 'mock-lifetime';
 
 export async function buyOneGame(): Promise<string | null> {

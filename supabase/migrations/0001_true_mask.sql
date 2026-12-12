@@ -720,6 +720,18 @@ begin
   return state(p.room_id, p.id);
 end $$;
 
+-- 평생권(GOLD MASK)을 잠시 끈다: 가진 사람이 원할 때 이 방에서는 "남녀 섞임"을 보지 않는다.
+-- 다시 켜면 앱이 tm_claim_lifetime 을 부른다. 다른 참가자는 켰는지 껐는지 알 수 없다.
+create or replace function public.tm_release_lifetime(p_player uuid, p_secret uuid) returns jsonb
+language plpgsql security definer set search_path = truemask, pg_temp
+as $$
+declare
+  p players := enter(p_player, p_secret);
+begin
+  update players set lifetime = false where id = p.id;
+  return state(p.room_id, p.id);
+end $$;
+
 -- 보상형 광고를 끝까지 본 참가자 본인에게 질문 하나의 "남녀 섞임"을 보여준다 (누구나, 광고 1편 = 질문 1개).
 -- TODO(출시): AdMob 보상형 광고의 서버 확인(SSV) 콜백을 Edge Function 으로 받아 확인하도록 교체
 create or replace function public.tm_peek(p_player uuid, p_secret uuid, p_idx int, p_ad text) returns jsonb
@@ -870,6 +882,7 @@ begin
     'tm_update_settings(uuid,uuid,text,int)',
     'tm_unlock_premium(uuid,uuid,text)',
     'tm_claim_lifetime(uuid,uuid,text)',
+    'tm_release_lifetime(uuid,uuid)',
     'tm_peek(uuid,uuid,int,text)',
     'tm_start(uuid,uuid)',
     'tm_vote(uuid,uuid,boolean)',

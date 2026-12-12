@@ -1,13 +1,13 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { SvgXml } from 'react-native-svg';
-import { goldMaskSvg } from './mascotArt';
-import { C, DISPLAY_FONT } from './ui';
+import { Image, Pressable } from 'react-native';
 
-const ON_SVG = goldMaskSvg(true);
-const OFF_SVG = goldMaskSvg(false);
+const ON_IMG = require('../assets/gold-mask.png');
+const OFF_IMG = require('../assets/gold-mask-off.png'); // 같은 그림을 회색으로
+const ICON_IMG = require('../assets/gold-mask-icon.png'); // 왕관 쓴 가면만
+const BADGE_RATIO = 632 / 464; // gold-mask.png 가로 / 세로
+const ICON_RATIO = 308 / 230; // gold-mask-icon.png 가로 / 세로
 
 /**
- * GOLD MASK 배지: 왕관 쓴 가면 + "GOLD MASK" 글자, 금색 테두리.
+ * GOLD MASK 배지: 왕관 쓴 금색 가면 + "GOLD MASK" 글자, 금색 테두리 (그림 한 장).
  * on 이면 금색, 아니면 회색. onPress 가 있으면 버튼으로 동작한다.
  */
 export function GoldMask({ on, size = 'lg', onPress, testID }: {
@@ -16,8 +16,7 @@ export function GoldMask({ on, size = 'lg', onPress, testID }: {
   onPress?: () => void;
   testID?: string;
 }) {
-  const lg = size === 'lg';
-  const w = lg ? 120 : 64;
+  const w = size === 'lg' ? 200 : 120;
   return (
     <Pressable
       testID={testID}
@@ -26,32 +25,20 @@ export function GoldMask({ on, size = 'lg', onPress, testID }: {
       accessibilityLabel={on ? 'GOLD MASK 켜짐' : 'GOLD MASK 꺼짐'}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [
-        s.box,
-        lg ? s.lg : s.sm,
-        on && s.boxOn,
-        pressed && { transform: [{ scale: 0.95 }] },
-      ]}
+      style={({ pressed }) => [{ alignSelf: 'center' }, pressed && { transform: [{ scale: 0.95 }] }]}
     >
-      <SvgXml xml={on ? ON_SVG : OFF_SVG} width={w} height={(w * 190) / 240} />
-      <Text style={[s.name, { fontSize: lg ? 26 : 14 }, !on && s.nameOff]}>GOLD MASK</Text>
+      <Image source={on ? ON_IMG : OFF_IMG} style={{ width: w, height: w / BADGE_RATIO }} resizeMode="contain" />
     </Pressable>
   );
 }
 
 /** 글자 옆에 넣는 작은 금색 GOLD MASK 그림 (왕관 쓴 금색 가면) */
-export function GoldMaskIcon({ width = 34 }: { width?: number }) {
-  return <SvgXml xml={ON_SVG} width={width} height={(width * 190) / 240} />;
+export function GoldMaskIcon({ width = 34, off }: { width?: number; off?: boolean }) {
+  return (
+    <Image
+      source={ICON_IMG}
+      style={[{ width, height: width / ICON_RATIO }, off && { opacity: 0.4 }]}
+      resizeMode="contain"
+    />
+  );
 }
-
-const s = StyleSheet.create({
-  box: {
-    alignSelf: 'center', alignItems: 'center', borderWidth: 3, borderColor: C.gold, borderBottomWidth: 6,
-    borderBottomColor: C.goldDark, backgroundColor: C.card,
-  },
-  boxOn: { backgroundColor: '#2A1F3F' },
-  lg: { borderRadius: 24, paddingHorizontal: 28, paddingTop: 14, paddingBottom: 10 },
-  sm: { borderRadius: 16, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 6, borderWidth: 2, borderBottomWidth: 4 },
-  name: { fontFamily: DISPLAY_FONT, color: C.gold, letterSpacing: 1, marginTop: 2 },
-  nameOff: { color: '#7A7299' },
-});

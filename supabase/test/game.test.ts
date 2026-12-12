@@ -388,6 +388,24 @@ describe('게임 진행', () => {
     expect(new Set(rows.map((r) => r.body)).has(s.currentQuestion)).toBe(true);
   });
 
+  it('GOLD MASK는 껐다 켤 수 있다 (끄면 그 사람도 남녀 섞임을 못 본다)', async () => {
+    const SIX4: ('M' | 'F')[] = ['M', 'F', 'M', 'F'];
+    const { players } = await room(SIX4, 'mixed', 5);
+    await rpc('tm_claim_lifetime', { ...auth(players[1]), p_receipt: 'mock-lifetime' });
+    await rpc('tm_start', auth(players[0]));
+    for (let i = 0; i < 5; i++) {
+      await voteAll(players, [true, true, false, false]);
+      await rpc('tm_next', auth(players[0]));
+    }
+    let s = await rpc('tm_sync', auth(players[1]));
+    expect(s.myPass).toBe('lifetime');
+    s = await rpc('tm_release_lifetime', auth(players[1]));
+    expect(s.myPass).toBeNull();
+    expect(s.history.some((h: any) => h.yesGenders)).toBe(false);
+    s = await rpc('tm_claim_lifetime', { ...auth(players[1]), p_receipt: 'mock-lifetime' });
+    expect(s.myPass).toBe('lifetime');
+  });
+
   it('마지막 고정 질문은 매 판 마지막에 한 번만 나온다', async () => {
     const { rows } = await db.query(`select body from truemask.questions where is_last and enabled`);
     const last = rows[0].body;
