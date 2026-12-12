@@ -25,7 +25,7 @@ export interface QuestionResult {
   total: number;
   /** "예"를 누른 사람 중 남녀가 모두 있는지. 내가 연 질문(1회권 · GOLD MASK · 광고)에서만 온다. */
   yesGenders?: 'both' | 'one';
-  /** 익명 보호 때문에 남녀 섞임을 숨긴 질문 (한 성별 투표자가 1~2명뿐이었을 때) */
+  /** 익명 보호 때문에 남녀 섞임을 숨긴 질문 (한 성별 투표자가 1명뿐이었을 때) */
   genderHidden?: boolean;
   /** 내가 광고나 1회권으로 열어볼 수 있는 질문 */
   canPeek?: boolean;
@@ -42,7 +42,7 @@ export interface RoomState {
   questionCount: number;
   /** 내가 이번 판 전부 볼 수 있는지 (나에게만 오는 값. 다른 사람이 샀는지는 알 수 없다) */
   myPass: 'lifetime' | 'oneGame' | null;
-  /** 내 결제 칸: none 안 보임 / open 살 수 있음 / blocked 방에 한 성별이 1~2명뿐이라 막힘 */
+  /** 내 결제 칸: none 안 보임 / open 살 수 있음 / blocked 방에 한 성별이 1명뿐이라 막힘 */
   purchase: 'none' | 'open' | 'blocked';
   phase: Phase;
   players: PublicPlayer[];

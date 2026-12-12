@@ -314,11 +314,10 @@ begin
   where v.room_id = p_room;
 
   -- 성별 정보는 "예"에 남녀가 모두 있는지(both / one)만 저장한다. 남녀 인원 숫자는 남기지 않는다.
-  -- 한 성별 투표자가 1~2명뿐이면 숨긴다 (gender_hidden). 1명이면 그 사람 답이 그대로 드러나고,
-  -- 2명이면 같은 성별인 사람이 자기 답을 빼서 나머지 한 명의 답을 알아낼 수 있다.
+  -- 한 성별 투표자가 1명뿐이면 그 사람 답이 드러나므로 숨긴다 (gender_hidden).
   -- 결제 여부와 상관없이 저장해 두고, 앱에 보낼 때(state) 그 사람이 샀는지로 가린다.
   -- 그래야 나중에 사도 지나간 질문까지 볼 수 있다.
-  safe := (c.n_m = 0 or c.n_m >= 3) and (c.n_f = 0 or c.n_f >= 3);
+  safe := (c.n_m = 0 or c.n_m >= 2) and (c.n_f = 0 or c.n_f >= 2);
 
   insert into results (room_id, idx, question, yes, total, yes_genders, peekable, gender_hidden, masked)
   values (
@@ -326,9 +325,9 @@ begin
     case when hide then least(c.yes, 1) else c.yes end, c.total,
     case when not hide and r.mode = 'mixed' and safe and c.yes > 0
          then case when c.y_m > 0 and c.y_f > 0 then 'both' else 'one' end end,
-    -- 사서 볼 만한 질문: 남녀 모두 3명 이상 투표했고, 방 구성만으로 답이 뻔하지 않을 때.
+    -- 사서 볼 만한 질문: 남녀 모두 2명 이상 투표했고, 방 구성만으로 답이 뻔하지 않을 때.
     --  "예"가 1명이면 당연히 한쪽, "예"가 한 성별 인원보다 많으면 당연히 남녀 모두라서 팔지 않는다.
-    not hide and r.mode = 'mixed' and safe and c.n_m >= 3 and c.n_f >= 3 and c.yes >= 2 and c.yes <= greatest(c.n_m, c.n_f),
+    not hide and r.mode = 'mixed' and safe and c.n_m >= 2 and c.n_f >= 2 and c.yes >= 2 and c.yes <= greatest(c.n_m, c.n_f),
     not hide and r.mode = 'mixed' and not safe,
     hide
   )
@@ -437,12 +436,11 @@ begin
   return r;
 end $$;
 
--- 방에 남자나 여자가 1~2명뿐인지. 1명이면 그 사람 답이 드러나고, 2명이면 같은 성별인 사람이
--- 자기 답을 빼서 나머지 한 명의 답을 알아낼 수 있으므로 성별 공개를 하지 않는다.
+-- 방에 남자나 여자가 딱 1명뿐인지. 이러면 성별 인원이 그 사람 답을 드러내므로 성별 공개를 하지 않는다.
 create or replace function truemask.lonely_gender(r truemask.rooms) returns boolean
 language sql stable set search_path = truemask, pg_temp
 as $$
-  select count(*) filter (where gender = 'M') in (1, 2) or count(*) filter (where gender = 'F') in (1, 2)
+  select count(*) filter (where gender = 'M') = 1 or count(*) filter (where gender = 'F') = 1
   from players p where p.room_id = r.id
 $$;
 
@@ -471,7 +469,7 @@ language sql stable set search_path = truemask, pg_temp
 as $$
   select case
     when r.mode <> 'mixed' or r.phase <> 'finished' or has_pass(r, p) then 'none'
-    -- 방에 남자나 여자가 1~2명뿐이면 답이 드러날 수 있으므로 결제 자체를 막는다
+    -- 방에 남자나 여자가 1명뿐이면 그 사람 답이 드러날 수 있으므로 결제 자체를 막는다
     when lonely_gender(r) then 'blocked'
     else 'open'
   end
@@ -671,13 +669,13 @@ drop function if exists public.tm_set_lifetime_on(uuid, uuid, boolean);
 drop function if exists public.tm_pick_gender(uuid, uuid, int);
 drop function if exists public.tm_ad_pick(uuid, uuid, text);
 
--- 결제·광고 공통 확인: 혼성 게임의 최종 결과에서, 한 성별이 1~2명뿐인 방이 아닐 때만
+-- 결제·광고 공통 확인: 혼성 게임의 최종 결과에서, 한 성별이 1명뿐인 방이 아닐 때만
 create or replace function truemask.assert_can_buy(r truemask.rooms, p truemask.players) returns void
 language plpgsql set search_path = truemask, pg_temp
 as $$
 declare st text := purchase_status(r, p);
 begin
-  if st = 'blocked' then perform fail('남자나 여자가 2명 이하라 익명 보호를 위해 열 수 없어요.'); end if;
+  if st = 'blocked' then perform fail('한 성별이 1명뿐이라 익명 보호를 위해 열 수 없어요.'); end if;
   if has_pass(r, p) then perform fail('이미 이번 판 전부 볼 수 있어요.'); end if;
   if st <> 'open' then perform fail('게임이 끝난 뒤 최종 결과에서 열 수 있어요.'); end if;
 end $$;

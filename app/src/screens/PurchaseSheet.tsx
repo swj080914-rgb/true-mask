@@ -5,7 +5,7 @@ import type { RoomState } from '../protocol';
 import { Button, C } from '../ui';
 import { ADS_AVAILABLE, PURCHASES_AVAILABLE } from '../purchases';
 import { COPY, PRICE } from '../copy';
-import { GoldMask, GoldMaskIcon } from '../GoldMask';
+import { GoldMask, GoldMaskIcon, SecretNotice } from '../GoldMask';
 import { MaskIcon } from '../Mascot';
 
 /**
@@ -53,6 +53,7 @@ export function PurchaseSheet({ game, state, questionIdx, onClose, onWatchAd }: 
                 <Text style={s.payPrice}>{pay === 'lifetime' ? PRICE.lifetime : PRICE.oneGame}</Text>
                 <Text style={s.payDesc}>{pay === 'lifetime' ? COPY.payLifetimeDesc : COPY.payOneGameDesc}</Text>
               </View>
+              <SecretNotice />
               <Button testID="pay-confirm" kind="gold" title={COPY.payConfirm} onPress={() => void confirm()} loading={game.busy} style={s.btn} />
               <Button kind="ghost" title={COPY.payCancel} onPress={() => setPay(null)} />
             </View>

@@ -6,7 +6,7 @@ import { Button, C, Card, Character, DISPLAY_FONT, Label, ModeGuide, Segmented }
 import { Mascot } from '../Mascot';
 import { COPY } from '../copy';
 import { PURCHASES_AVAILABLE } from '../purchases';
-import { GoldMask, GoldMaskHint, useGoldMaskToggle } from '../GoldMask';
+import { GoldMask, GoldMaskHint, useGoldMaskToggle, SecretNotice } from '../GoldMask';
 
 const LOCK_IMG = require('../../assets/lock.png');
 
@@ -199,6 +199,7 @@ function LifetimeCard({ game }: { game: Game }) {
             <Text style={s.lifeBody}>{COPY.homeLifetimeBody}</Text>
             {PURCHASES_AVAILABLE ? (
               <>
+                <SecretNotice />
                 <Button
                   testID="home-buy-lifetime"
                   kind="gold"

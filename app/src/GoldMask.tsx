@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Game } from './useGame';
 import { Button, C } from './ui';
 import { COPY } from './copy';
@@ -95,4 +95,33 @@ const s = StyleSheet.create({
   title: { color: C.text, fontSize: 19, fontWeight: '900', marginTop: 14, textAlign: 'center' },
   body: { color: C.sub, fontSize: 14, lineHeight: 20, marginTop: 8, textAlign: 'center' },
   hint: { color: C.sub, fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 6 },
+});
+
+const LOCK_IMG = require('../assets/lock.png');
+
+/**
+ * 결제 전에 보여주는 주의 문구. 성별 섞임을 보면, 사람이 적은 방에선 내 답과 비교해
+ * 누가 "예"를 눌렀는지 짐작될 수 있다. 그래서 본 건 혼자만 알고 있어 달라고 부탁한다.
+ */
+export function SecretNotice() {
+  return (
+    <View testID="secret-notice" style={n.box}>
+      <View style={n.row}>
+        <Image source={LOCK_IMG} style={n.lock} />
+        <Text style={n.title}>{COPY.secretTitle}</Text>
+      </View>
+      <Text style={n.body}>{COPY.secretBody}</Text>
+    </View>
+  );
+}
+
+const n = StyleSheet.create({
+  box: {
+    marginTop: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16,
+    borderWidth: 1.5, borderColor: 'rgba(255,200,61,0.45)', backgroundColor: 'rgba(255,200,61,0.07)', alignItems: 'center',
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  lock: { width: 14, height: 14 * (88 / 76) },
+  title: { color: C.gold, fontSize: 14, fontWeight: '900' },
+  body: { color: C.text, fontSize: 12.5, lineHeight: 19, textAlign: 'center', marginTop: 6, opacity: 0.85 },
 });
