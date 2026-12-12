@@ -29,6 +29,8 @@ export interface QuestionResult {
   genderHidden?: boolean;
   /** 내가 광고나 1회권으로 열어볼 수 있는 질문 */
   canPeek?: boolean;
+  /** 숫자를 숨기는 질문 (마지막 고정 질문). 이때 yes 는 "예"가 있었으면 1, 없었으면 0 */
+  masked?: boolean;
 }
 
 export interface RoomState {

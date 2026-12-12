@@ -76,6 +76,8 @@ create table if not exists truemask.results (
   primary key (room_id, idx)
 );
 alter table truemask.results add column if not exists yes_genders text check (yes_genders in ('both', 'one'));
+-- 마지막 고정 질문처럼 숫자를 숨기는 결과. yes 에는 "예"가 있었는지(1) 없었는지(0)만 남긴다.
+alter table truemask.results add column if not exists masked boolean not null default false;
 alter table truemask.results add column if not exists peekable boolean not null default false;
 alter table truemask.results drop column if exists male_yes;
 alter table truemask.results drop column if exists female_yes;
@@ -179,6 +181,10 @@ with seed (mode, body, is_last) as (values
   ('common', '나는 전 애인에게 미련이 남아 있다.', false),
   ('common', '나는 여기 있는 사람한테 서운한 적이 있다.', false),
   ('common', '나는 친구의 애인을 좋아한 적이 있다.', false),
+  ('common', '나는 남의 비밀을 다른 사람한테 말한 적이 있다.', false),
+  ('common', '나는 최근에 혼자 몰래 운 적이 있다.', false),
+  ('common', '나는 고맙다는 말을 끝내 못 한 사람이 있다.', false),
+  ('common', '나는 지금이라도 돌아가서 바꾸고 싶은 순간이 있다.', false),
   ('common', '나는 오늘 게임하면서 거짓말한 적이 있다.', true)
 ),
 added as (
@@ -291,8 +297,11 @@ declare
   r rooms;
   c record;
   safe boolean;
+  hide boolean;
 begin
   select * into r from rooms where id = p_room;
+  -- 마지막 고정 질문은 "예"가 몇 명인지 남기지 않는다 (있었는지만). 범인 찾기가 시작되지 않게.
+  hide := exists (select 1 from questions where is_last and body = r.questions[r.question_index + 1]);
   select
     count(*)::int as total,
     count(*) filter (where v.yes)::int as yes,
@@ -310,19 +319,22 @@ begin
   -- 그래야 나중에 사도 지나간 질문까지 볼 수 있다.
   safe := (c.n_m = 0 or c.n_m >= 2) and (c.n_f = 0 or c.n_f >= 2);
 
-  insert into results (room_id, idx, question, yes, total, yes_genders, peekable, gender_hidden)
+  insert into results (room_id, idx, question, yes, total, yes_genders, peekable, gender_hidden, masked)
   values (
-    p_room, r.question_index, r.questions[r.question_index + 1], c.yes, c.total,
-    case when r.mode = 'mixed' and safe and c.yes > 0
+    p_room, r.question_index, r.questions[r.question_index + 1],
+    case when hide then least(c.yes, 1) else c.yes end, c.total,
+    case when not hide and r.mode = 'mixed' and safe and c.yes > 0
          then case when c.y_m > 0 and c.y_f > 0 then 'both' else 'one' end end,
     -- 사서 볼 만한 질문: 남녀 모두 2명 이상 투표했고, 방 구성만으로 답이 뻔하지 않을 때.
     --  "예"가 1명이면 당연히 한쪽, "예"가 한 성별 인원보다 많으면 당연히 남녀 모두라서 팔지 않는다.
-    r.mode = 'mixed' and safe and c.n_m >= 2 and c.n_f >= 2 and c.yes >= 2 and c.yes <= greatest(c.n_m, c.n_f),
-    r.mode = 'mixed' and not safe
+    not hide and r.mode = 'mixed' and safe and c.n_m >= 2 and c.n_f >= 2 and c.yes >= 2 and c.yes <= greatest(c.n_m, c.n_f),
+    not hide and r.mode = 'mixed' and not safe,
+    hide
   )
   on conflict (room_id, idx) do update set
     question = excluded.question, yes = excluded.yes, total = excluded.total,
-    yes_genders = excluded.yes_genders, peekable = excluded.peekable, gender_hidden = excluded.gender_hidden;
+    yes_genders = excluded.yes_genders, peekable = excluded.peekable, gender_hidden = excluded.gender_hidden,
+    masked = excluded.masked;
 
   delete from votes where room_id = p_room;
   update players set is_voter = false where room_id = p_room;
@@ -469,6 +481,7 @@ create or replace function truemask.result_json(x truemask.results, p_see boolea
 language sql stable set search_path = truemask, pg_temp
 as $$
   select jsonb_build_object('question', x.question, 'yes', x.yes, 'total', x.total)
+    || case when x.masked then jsonb_build_object('masked', true) else '{}'::jsonb end
     || case
          when x.gender_hidden and (p_see or p_offer) then jsonb_build_object('genderHidden', true)
          when p_see and x.yes_genders is not null then jsonb_build_object('yesGenders', x.yes_genders)

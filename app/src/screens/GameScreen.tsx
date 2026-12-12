@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import type { QuestionResult, RoomState } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, MODE_LABEL, ModeIcon } from '../ui';
-import { Reveal } from './Reveal';
+import { MaskedResult, Reveal } from './Reveal';
 
 /** 투표 중 화면 + 결과 공개 화면 */
 export function GameScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
@@ -92,6 +92,7 @@ function ResultStage({ result, footer }: { result: QuestionResult; footer: React
 }
 
 export function ResultView({ result, compact, action }: { result: QuestionResult; compact?: boolean; action?: React.ReactNode }) {
+  if (result.masked) return <MaskedResult result={result} compact={compact} />;
   const pct = result.total ? result.yes / result.total : 0;
   return (
     <Card style={compact ? undefined : { alignItems: 'center' }}>

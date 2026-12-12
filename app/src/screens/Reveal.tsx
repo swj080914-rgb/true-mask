@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'rea
 import type { QuestionResult } from '../protocol';
 import { C, Card, DISPLAY_FONT } from '../ui';
 import { Mascot } from '../Mascot';
+import { COPY } from '../copy';
 
 const STEP_MS = 650; // 카운트다운 한 칸
 const COUNT_MS = 1100; // 숫자 올라가는 시간
@@ -68,11 +69,42 @@ export function Reveal({ result, onDone }: { result: QuestionResult; onDone: () 
         <Animated.Text testID="countdown" style={[s.count, { opacity: pop, transform: [{ scale }] }]}>
           {step}
         </Animated.Text>
-        <Text style={s.drumText}>두구두구… 몇 명이 “예”라고 했을까?</Text>
+        <Text style={s.drumText}>{result.masked ? COPY.maskedDrum : '두구두구… 몇 명이 “예”라고 했을까?'}</Text>
       </Card>
     );
   }
+  if (result.masked) return <MaskedReveal result={result} onDone={() => done.current()} />;
   return <CountUp result={result} onDone={() => done.current()} />;
+}
+
+/** 숫자를 숨기는 질문: 문구 하나가 툭 튀어나온다 */
+function MaskedReveal({ result, onDone }: { result: QuestionResult; onDone: () => void }) {
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }).start(() => onDone());
+  }, []);
+  const scale = pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
+  return (
+    <Animated.View style={{ opacity: pop, transform: [{ scale }] }}>
+      <MaskedResult result={result} />
+    </Animated.View>
+  );
+}
+
+/** 숫자 없이 "누군가는 거짓말을 했다 / 모두 솔직했다"만 보여준다 */
+export function MaskedResult({ result, compact }: { result: QuestionResult; compact?: boolean }) {
+  return (
+    <Card style={compact ? undefined : { alignItems: 'center', paddingVertical: 26 }}>
+      {compact && <Text style={s.histQ}>{result.question}</Text>}
+      <Text testID="masked-result" style={[s.masked, compact && s.maskedCompact, { color: result.yes > 0 ? C.gold : C.yes }]}>
+        {(() => {
+          const text = result.yes > 0 ? COPY.maskedYes : COPY.maskedNo;
+          return compact ? text.replace(/\n/g, ' ') : text; // 결과 목록에서는 한 줄로
+        })()}
+      </Text>
+      {!compact && <Text style={s.sub}>{COPY.maskedSub}</Text>}
+    </Card>
+  );
 }
 
 /** 숫자가 0부터 올라가고 막대가 차오른다 */
@@ -125,4 +157,7 @@ const s = StyleSheet.create({
   sub: { color: C.sub, fontSize: 14, textAlign: 'center', marginTop: 6 },
   bar: { height: 14, backgroundColor: C.inset, borderRadius: 7, alignSelf: 'stretch', marginTop: 14, overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 7 },
+  masked: { fontSize: 24, fontWeight: '900', textAlign: 'center', lineHeight: 34 },
+  maskedCompact: { fontSize: 17, lineHeight: 24, textAlign: 'left', marginTop: 6 },
+  histQ: { color: C.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
 });

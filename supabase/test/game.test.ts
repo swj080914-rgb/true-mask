@@ -162,6 +162,8 @@ describe('게임 진행', () => {
   const BOTH = [true, true, false, false, false, false]; // 남1 여1 → both
   const ONE = [true, false, true, false, false, false]; // 남2 → one
   const ad = () => `mock-ad:${crypto.randomUUID()}`;
+  /** 마지막 고정 질문은 숫자도 남녀 섞임도 숨기므로, 결제 테스트는 나머지 질문만 본다 */
+  const qs = (st: any) => st.history.filter((h: any) => !h.masked);
 
   /** 질문마다 answers[q] 로 투표하고 끝까지 진행 */
   const playAll = async (ps: P[], answers: boolean[][]) => {
@@ -191,7 +193,7 @@ describe('게임 진행', () => {
     s = await playAll(players, [ONE, ONE, ONE, ONE]);
     expect(s.phase).toBe('finished');
     expect(s.purchase).toBe('open');
-    expect(s.history.every((h: any) => h.canPeek && !h.yesGenders)).toBe(true);
+    expect(qs(s).every((h: any) => h.canPeek && !h.yesGenders)).toBe(true);
     // 남녀 인원 숫자는 어떤 경우에도 보내지 않는다
     expect(JSON.stringify(s)).not.toMatch(/genderBreakdown|"M"|"F"/);
   });
@@ -205,13 +207,13 @@ describe('게임 진행', () => {
     const s = await rpc('tm_unlock_premium', { ...auth(players[3]), p_receipt: receipt() }); // 방장 아니어도 됨
     expect(s.myPass).toBe('oneGame');
     expect(s.purchase).toBe('none');
-    expect(s.history.map((h: any) => h.yesGenders)).toEqual(['both', 'one', 'one', 'one', 'both']);
+    expect(qs(s).map((h: any) => h.yesGenders)).toEqual(['both', 'one', 'one', 'one']);
     // 다른 사람 화면은 그대로이고, 방 신호도 오르지 않는다 (누가 샀는지 티 나지 않게)
     const other = await rpc('tm_sync', auth(players[0]));
     expect(other.version).toBe(before.version);
     expect(other.myPass).toBeNull();
     expect(other.purchase).toBe('open');
-    expect(other.history.every((h: any) => h.canPeek && !h.yesGenders)).toBe(true);
+    expect(qs(other).every((h: any) => h.canPeek && !h.yesGenders)).toBe(true);
     expect(JSON.stringify(other)).not.toMatch(/oneGame/);
   });
 
@@ -232,7 +234,7 @@ describe('게임 진행', () => {
     await rpc('tm_start', auth(players[0]));
     const s = await playToEnd(players, [true, true, false, true]);
     expect(s.purchase).toBe('blocked');
-    expect(s.history.some((h: any) => h.canPeek)).toBe(false);
+    expect(qs(s).some((h: any) => h.canPeek)).toBe(false);
     await expect(rpc('tm_unlock_premium', { ...auth(players[0]), p_receipt: receipt() })).rejects.toThrow(/1명뿐/);
     await expect(rpc('tm_peek', { ...auth(players[0]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/1명뿐/);
   });
@@ -243,7 +245,7 @@ describe('게임 진행', () => {
     await rpc('tm_start', auth(players[0]));
     const s = await playToEnd(players, [true, true, true, true]);
     expect(s.myPass).toBe('lifetime');
-    expect(s.history.every((h: any) => h.genderHidden && !h.yesGenders)).toBe(true);
+    expect(qs(s).every((h: any) => h.genderHidden && !h.yesGenders)).toBe(true);
   });
 
   it('혼성이 아니면 결제 칸이 없고, GOLD MASK가 있어도 아무것도 안 보인다', async () => {
@@ -254,7 +256,7 @@ describe('게임 진행', () => {
     const s = await rpc('tm_sync', auth(players[1]));
     expect(s.purchase).toBe('none');
     expect(s.myPass).toBeNull();
-    expect(s.history.some((h: any) => h.yesGenders || h.genderHidden || h.canPeek)).toBe(false);
+    expect(qs(s).some((h: any) => h.yesGenders || h.genderHidden || h.canPeek)).toBe(false);
   });
 
   it('1회권과 광고로 연 질문은 이번 판만: 한 판 더 하면 꺼진다', async () => {
@@ -267,8 +269,8 @@ describe('게임 진행', () => {
     await rpc('tm_start', auth(players[0]));
     const s = await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
     expect(s.purchase).toBe('open');
-    expect(s.history.some((h: any) => h.yesGenders)).toBe(false);
-    expect((await rpc('tm_sync', auth(players[1]))).history.some((h: any) => h.yesGenders)).toBe(false);
+    expect(qs(s).some((h: any) => h.yesGenders)).toBe(false);
+    expect(qs(await rpc('tm_sync', auth(players[1]))).some((h: any) => h.yesGenders)).toBe(false);
   });
 
   it('GOLD MASK: 가진 사람 본인에게만 최종 결과가 전부 보이고, 다른 사람은 알 수 없다', async () => {
@@ -285,8 +287,8 @@ describe('게임 진행', () => {
     s = await rpc('tm_sync', auth(players[3]));
     expect(s.myPass).toBe('lifetime');
     expect(s.purchase).toBe('none');
-    expect(s.history.map((h: any) => h.yesGenders)).toEqual(['both', 'one', 'both', 'one', 'both']);
-    expect((await rpc('tm_sync', auth(players[0]))).history.some((h: any) => h.yesGenders)).toBe(false);
+    expect(qs(s).map((h: any) => h.yesGenders)).toEqual(['both', 'one', 'both', 'one']);
+    expect(qs(await rpc('tm_sync', auth(players[0]))).some((h: any) => h.yesGenders)).toBe(false);
   });
 
   it('최종 결과에서 GOLD MASK를 사면 바로 전부 보인다', async () => {
@@ -295,7 +297,7 @@ describe('게임 진행', () => {
     await playAll(players, [BOTH, ONE, BOTH, ONE, BOTH]);
     const s = await rpc('tm_claim_lifetime', { ...auth(players[2]), p_receipt: 'mock-lifetime' });
     expect(s.myPass).toBe('lifetime');
-    expect(s.history.every((h: any) => h.yesGenders)).toBe(true);
+    expect(qs(s).every((h: any) => h.yesGenders)).toBe(true);
   });
 
   it('광고: 최종 결과에서 누구나 광고 1편으로 질문 1개를 본인만 볼 수 있다', async () => {
@@ -308,13 +310,13 @@ describe('게임 진행', () => {
     let s = await rpc('tm_peek', { ...auth(players[4]), p_idx: 0, p_ad: a }); // 방장 아니어도 됨
     expect(s.history[0].yesGenders).toBe('one');
     expect(s.history[0].canPeek).toBeUndefined();
-    expect(s.history.slice(1).every((h: any) => h.canPeek && !h.yesGenders)).toBe(true);
+    expect(qs(s).slice(1).every((h: any) => h.canPeek && !h.yesGenders)).toBe(true);
     expect(s.purchase).toBe('open'); // 나머지 질문은 또 광고나 1회권으로
     await expect(rpc('tm_peek', { ...auth(players[4]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/이미 연/);
     await expect(rpc('tm_peek', { ...auth(players[2]), p_idx: 0, p_ad: a })).rejects.toThrow(/이미 사용한 광고/);
     expect((await rpc('tm_sync', auth(players[2]))).history[0].yesGenders).toBeUndefined();
     s = await rpc('tm_peek', { ...auth(players[4]), p_idx: 3, p_ad: ad() });
-    expect(s.history.map((h: any) => h.yesGenders ?? null)).toEqual(['one', null, null, 'both', null]);
+    expect(qs(s).map((h: any) => h.yesGenders ?? null)).toEqual(['one', null, null, 'both']);
   });
 
   it('방 구성만으로 답이 뻔한 질문은 팔지 않는다 (산 사람에게는 보인다)', async () => {
@@ -327,10 +329,10 @@ describe('게임 진행', () => {
       ONE,
       ONE,
     ]);
-    expect(s.history.map((h: any) => !!h.canPeek)).toEqual([false, false, false, true, true]);
+    expect(qs(s).map((h: any) => !!h.canPeek)).toEqual([false, false, false, true]);
     await expect(rpc('tm_peek', { ...auth(players[1]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/열 수 없어요/);
     s = await rpc('tm_unlock_premium', { ...auth(players[1]), p_receipt: receipt() });
-    expect(s.history.map((h: any) => h.yesGenders ?? null)).toEqual(['one', 'both', null, 'one', 'one']);
+    expect(qs(s).map((h: any) => h.yesGenders ?? null)).toEqual(['one', 'both', null, 'one']);
   });
 
   it('익명 보호로 숨긴 질문은 열 수 없다 (게임 중 한 성별이 1명으로 줄었을 때)', async () => {
@@ -343,7 +345,7 @@ describe('게임 진행', () => {
     const s = await playAll(rest, [[true, true, false, true], [true, true, false, true], [true, true, false, true], [true, true, false, true]]);
     expect(s.phase).toBe('finished');
     expect(s.purchase).toBe('blocked');
-    expect(s.history.some((h: any) => h.canPeek)).toBe(false);
+    expect(qs(s).some((h: any) => h.canPeek)).toBe(false);
     await expect(rpc('tm_peek', { ...auth(a.players[1]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/1명뿐/);
   });
 
@@ -400,6 +402,27 @@ describe('게임 진행', () => {
     expect(s.phase).toBe('finished');
     expect(asked[4]).toBe(last);
     expect(asked.filter((q) => q === last)).toHaveLength(1);
+  });
+
+  it('마지막 질문은 "예"가 몇 명인지 보내지 않는다 (있었는지만)', async () => {
+    const { players } = await room(['M', 'M', 'F', 'F'], 'mixed', 5);
+    let s = await rpc('tm_start', auth(players[0]));
+    for (let i = 0; i < 4; i++) {
+      await voteAll(players, [true, true, true, true]);
+      s = await rpc('tm_next', auth(players[0]));
+    }
+    s = await voteAll(players, [true, true, true, false]);
+    expect(s.lastResult).toMatchObject({ yes: 1, total: 4, masked: true });
+    expect(s.lastResult.canPeek).toBeUndefined();
+    s = await rpc('tm_next', auth(players[0]));
+    expect(s.history[4]).toMatchObject({ yes: 1, masked: true });
+    expect(s.history[0].masked).toBeUndefined();
+    const { rows } = await db.query(`select yes, peekable, yes_genders from truemask.results where masked`);
+    for (const r of rows) {
+      expect(r.yes).toBeLessThanOrEqual(1);
+      expect(r.peekable).toBe(false);
+      expect(r.yes_genders).toBeNull();
+    }
   });
 
   it('질문이 없는 방 구성이면 시작할 수 없다', async () => {
