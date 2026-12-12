@@ -28,7 +28,7 @@ export function FinishedScreen({ game, state, isHost }: { game: Game; state: Roo
       {(open || blocked) && (
         <Card style={s.guideCard}>
           <Text testID="pick-guide" style={[s.guide, blocked && { color: C.sub }]}>
-            {blocked ? COPY.blocked : COPY.finishedGuide}
+            {blocked ? (game.lifetime ? COPY.blockedOwner : COPY.blocked) : COPY.finishedGuide}
           </Text>
           {open && (
             <Button testID="open-all" kind="gold" title={COPY.finishedAllButton} icon={<MaskIcon width={30} />} onPress={() => peek.open(-1)} style={s.rowBtn} textStyle={s.rowBtnText} />

@@ -100,8 +100,8 @@ const s = StyleSheet.create({
 const LOCK_IMG = require('../assets/lock.png');
 
 /**
- * 결제 전에 보여주는 주의 문구. 성별 섞임을 보면, 사람이 적은 방에선 내 답과 비교해
- * 누가 "예"를 눌렀는지 짐작될 수 있다. 그래서 본 건 혼자만 알고 있어 달라고 부탁한다.
+ * 결제 전에 보여주는 주의 문구: 본 건 혼자만 알고 있어 달라는 부탁 +
+ * 남자나 여자가 1명뿐인 방에선 (GOLD MASK도) 작동하지 않는다는 안내.
  */
 export function SecretNotice() {
   return (
@@ -111,6 +111,7 @@ export function SecretNotice() {
         <Text style={n.title}>{COPY.secretTitle}</Text>
       </View>
       <Text style={n.body}>{COPY.secretBody}</Text>
+      <Text testID="secret-limit" style={n.limit}>{COPY.secretLimit}</Text>
     </View>
   );
 }
@@ -123,5 +124,6 @@ const n = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   lock: { width: 14, height: 14 * (88 / 76) },
   title: { color: C.gold, fontSize: 14, fontWeight: '900' },
-  body: { color: C.text, fontSize: 12.5, lineHeight: 19, textAlign: 'center', marginTop: 6, opacity: 0.85 },
+  body: { color: C.text, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6, fontWeight: '700' },
+  limit: { color: C.sub, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 6 },
 });

@@ -246,6 +246,7 @@ describe('게임 진행', () => {
     const s = await playToEnd(players, [true, true, true, true]);
     expect(s.myPass).toBe('lifetime');
     expect(qs(s).every((h: any) => h.genderHidden && !h.yesGenders)).toBe(true);
+    expect(s.purchase).toBe('blocked'); // 앱이 "이번 판은 GOLD MASK가 작동하지 않아요"를 띄운다
   });
 
   it('혼성이 아니면 결제 칸이 없고, GOLD MASK가 있어도 아무것도 안 보인다', async () => {

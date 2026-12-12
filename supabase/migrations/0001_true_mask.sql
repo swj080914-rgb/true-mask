@@ -468,9 +468,11 @@ create or replace function truemask.purchase_status(r truemask.rooms, p truemask
 language sql stable set search_path = truemask, pg_temp
 as $$
   select case
-    when r.mode <> 'mixed' or r.phase <> 'finished' or has_pass(r, p) then 'none'
-    -- 방에 남자나 여자가 1명뿐이면 그 사람 답이 드러날 수 있으므로 결제 자체를 막는다
+    when r.mode <> 'mixed' or r.phase <> 'finished' then 'none'
+    -- 방에 남자나 여자가 1명뿐이면 그 사람 답이 드러날 수 있으므로 결제 자체를 막는다.
+    -- GOLD MASK를 가진 사람에게도 'blocked'를 보내서 이번 판은 안 된다고 알려준다.
     when lonely_gender(r) then 'blocked'
+    when has_pass(r, p) then 'none'
     else 'open'
   end
 $$;
