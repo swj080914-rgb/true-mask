@@ -10,6 +10,16 @@ import { GoldMask, GoldMaskHint, useGoldMaskToggle } from '../GoldMask';
 
 const LOCK_IMG = require('../../assets/lock.png');
 
+/** 자물쇠 그림 + 작은 안내 한 줄 */
+function LockHint({ children, style }: { children: string; style?: object }) {
+  return (
+    <View style={[s.lockRow, style]}>
+      <Image source={LOCK_IMG} style={s.lockIcon} resizeMode="contain" />
+      <Text style={[s.hint, { marginTop: 0 }]}>{children}</Text>
+    </View>
+  );
+}
+
 const QUESTION_OPTIONS = Array.from({ length: MAX_QUESTIONS - MIN_QUESTIONS + 1 }, (_, i) => {
   const n = MIN_QUESTIONS + i;
   return { value: n, label: `${n}` };
@@ -100,10 +110,7 @@ export function HomeScreen({ game }: { game: Game }) {
           maxLength={12}
           style={s.input}
         />
-        <View style={s.lockRow}>
-          <Image source={LOCK_IMG} style={s.lockIcon} resizeMode="contain" />
-          <Text style={[s.hint, { marginTop: 0 }]}>투표 결과엔 이름이 나오지 않아요.</Text>
-        </View>
+        <LockHint style={{ marginBottom: 12 }}>투표 결과엔 이름이 나오지 않아요.</LockHint>
 
         <Label>성별</Label>
         <Segmented
@@ -117,7 +124,7 @@ export function HomeScreen({ game }: { game: Game }) {
         <View style={{ marginTop: 12 }}>
           <ModeGuide />
         </View>
-        <Text style={s.hint}>🔒 성별은 다른 사람에게 보이지 않아요.</Text>
+        <LockHint style={{ marginTop: 10 }}>성별은 다른 사람에게 보이지 않아요.</LockHint>
       </Card>
 
       <Card style={{ gap: 4 }}>
@@ -241,7 +248,7 @@ const s = StyleSheet.create({
   },
   codeInput: { fontFamily: DISPLAY_FONT, fontSize: 32, letterSpacing: 10, textAlign: 'center', fontWeight: '400' },
   hint: { color: C.sub, fontSize: 12, marginTop: 10 },
-  lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
+  lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   lockIcon: { width: 14, height: 14 * (88 / 76) }, // lock.png 가로 76 / 세로 88
   offline: { color: C.sub, textAlign: 'center' },
   lifeBody: { color: C.text, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14 },
