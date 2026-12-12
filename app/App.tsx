@@ -108,7 +108,7 @@ function Notice({ text, onDone }: { text: string; onDone: () => void }) {
   }, [y, onDone]);
   useEffect(() => {
     Animated.spring(y, { toValue: 1, friction: 8, tension: 70, useNativeDriver: Platform.OS !== 'web' }).start();
-    const t = setTimeout(leave, 3500);
+    const t = setTimeout(leave, 2200); // 내려오는 데 0.2초 + 2초 머무름
     return () => clearTimeout(t);
   }, [y, leave]);
   return (

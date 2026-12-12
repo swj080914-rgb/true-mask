@@ -249,6 +249,17 @@ describe('게임 진행', () => {
     expect(s.purchase).toBe('blocked'); // 앱이 "이번 판은 GOLD MASK가 작동하지 않아요"를 띄운다
   });
 
+  it('전부 "예"나 전부 "아니오"라 열어 볼 질문이 없으면 결제 칸을 띄우지 않는다', async () => {
+    for (const ans of [true, false]) {
+      const { players } = await room(SIX);
+      await rpc('tm_start', auth(players[0]));
+      const s = await playToEnd(players, SIX.map(() => ans));
+      expect(s.purchase).toBe('none');
+      expect(qs(s).some((h: any) => h.canPeek)).toBe(false);
+      await expect(rpc('tm_unlock_premium', { ...auth(players[0]), p_receipt: receipt() })).rejects.toThrow();
+    }
+  });
+
   it('혼성이 아니면 결제 칸이 없고, GOLD MASK가 있어도 아무것도 안 보인다', async () => {
     const { players } = await room(['M', 'M', 'M', 'M']);
     await rpc('tm_claim_lifetime', { ...auth(players[1]), p_receipt: 'mock-lifetime' });

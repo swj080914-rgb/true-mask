@@ -508,6 +508,8 @@ as $$
     -- GOLD MASK를 가진 사람에게도 'blocked'를 보내서 이번 판은 안 된다고 알려준다.
     when lonely_gender(r) then 'blocked'
     when has_pass(r, p) then 'none'
+    -- 열어 볼 만한 질문이 하나도 없으면(예: 전부 "예" / 전부 "아니오") 팔지 않는다. 돈 내고 볼 게 없으므로.
+    when not exists (select 1 from results x where x.room_id = r.id and x.peekable) then 'none'
     else 'open'
   end
 $$;
