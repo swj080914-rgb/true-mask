@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts, LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { useGame } from './src/useGame';
@@ -50,11 +50,6 @@ export default function App() {
       setNotice(COPY.noticeNowHost);
     }
   }, [state, game.playerId]);
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 5000);
-    return () => clearTimeout(t);
-  }, [notice]);
 
   // 준비되면 정지된 로딩 화면을 내리고, 그 자리에서 Intro 가 이어서 윙크한다
   useEffect(() => {
@@ -88,11 +83,7 @@ export default function App() {
           </ScrollView>
         </KeyboardAvoidingView>
         {showBanner && <BannerAd />}
-        {notice && !game.error && (
-          <Pressable testID="notice" style={s.notice} onPress={() => setNotice(null)}>
-            <Text style={s.noticeText}>{notice}</Text>
-          </Pressable>
-        )}
+        {notice && !game.error && <Notice key={notice} text={notice} onDone={() => setNotice(null)} />}
         {game.error && (
           <Pressable testID="error" style={s.toast} onPress={game.clearError}>
             <Text style={s.toastText}>{game.error}</Text>
@@ -103,6 +94,31 @@ export default function App() {
       {/* 안전 영역 밖, 화면 전체 기준으로 가운데: 폰 로딩 화면과 같은 자리 */}
       {!introDone && <Intro ready={ready} onDone={finishIntro} />}
     </SafeAreaProvider>
+  );
+}
+
+/** 위에서 한 번 내려왔다가 잠시 뒤 다시 올라가며 사라지는 알림. 누르면 바로 올라간다. */
+function Notice({ text, onDone }: { text: string; onDone: () => void }) {
+  const y = useRef(new Animated.Value(0)).current; // 0 = 화면 위 밖, 1 = 내려온 자리
+  const leaving = useRef(false);
+  const leave = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    Animated.timing(y, { toValue: 0, duration: 280, useNativeDriver: Platform.OS !== 'web' }).start(() => onDone());
+  }, [y, onDone]);
+  useEffect(() => {
+    Animated.spring(y, { toValue: 1, friction: 8, tension: 70, useNativeDriver: Platform.OS !== 'web' }).start();
+    const t = setTimeout(leave, 3500);
+    return () => clearTimeout(t);
+  }, [y, leave]);
+  return (
+    <Animated.View
+      style={[s.notice, { opacity: y, transform: [{ translateY: y.interpolate({ inputRange: [0, 1], outputRange: [-140, 0] }) }] }]}
+    >
+      <Pressable testID="notice" onPress={leave}>
+        <Text style={s.noticeText}>{text}</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
