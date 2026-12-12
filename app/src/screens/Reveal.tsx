@@ -113,7 +113,7 @@ export function MaskedResult({ result, compact }: { result: QuestionResult; comp
         style={[s.masked, compact && s.maskedCompact, { color: lied ? C.gold : C.yes, textShadowColor: lied ? C.gold : C.yes }]}
       >
         <View style={[s.inlineIcon, compact && s.inlineIconCompact]}>{icon}</View>
-        {compact ? text.replace(/\n/g, ' ') : text /* 결과 목록에서는 한 줄로 */}
+        {text}
       </Text>
     </Card>
   );
@@ -174,7 +174,7 @@ const s = StyleSheet.create({
   barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 7 },
   masked: { fontSize: 27, fontWeight: '900', textAlign: 'center', lineHeight: 38, textShadowRadius: 1.2, textShadowOffset: { width: 0, height: 0 } },
   maskedCompact: { fontSize: 18, lineHeight: 26, textAlign: 'left', marginTop: 6, textShadowRadius: 0.8 },
-  inlineIcon: { marginRight: 8, marginBottom: -9 },
-  inlineIconCompact: { marginRight: 6, marginBottom: -6 },
+  inlineIcon: { marginRight: 8, transform: [{ translateY: 7 }] },
+  inlineIconCompact: { marginRight: 6, transform: [{ translateY: 4 }] },
   histQ: { color: C.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
 });
