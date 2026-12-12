@@ -514,7 +514,7 @@ describe('나가기 / 연결 끊김', () => {
     expect((await rpc('tm_sync', auth(players[0]))).phase).toBe('lobby');
   });
 
-  it('잠깐 끊기면 접속 끊김으로 표시되고, 30초 안에 다시 신호를 보내면 복귀', async () => {
+  it('잠깐 끊기면 접속 끊김으로 표시되고, 다시 신호를 보내면 복귀', async () => {
     const { players } = await room(['M', 'F']);
     await goStale(players[1], 25);
     let s = await rpc('tm_sync', auth(players[0]));
@@ -524,12 +524,55 @@ describe('나가기 / 연결 끊김', () => {
     expect(s.players.find((p: any) => p.nickname === 'p1').connected).toBe(true);
   });
 
-  it('30초 넘게 끊기면 방에서 빠지고, 본인은 다시 못 들어온다', async () => {
+  it('폰이 1~2분 잠겨도 방에서 빠지지 않고 그대로 돌아온다', async () => {
+    const { players } = await room(['M', 'F', 'M']);
+    await rpc('tm_start', auth(players[0]));
+    await goStale(players[2], 120);
+    expect((await rpc('tm_sync', auth(players[0]))).players).toHaveLength(3);
+    const back = await rpc('tm_sync', auth(players[2]));
+    expect(back.phase).toBe('voting');
+    expect(back.players).toHaveLength(3);
+  });
+
+  it('5분 넘게 끊기면 방에서 빠지고, 본인은 다시 못 들어온다', async () => {
     const { players } = await room(['M', 'F']);
-    await goStale(players[1], 35);
+    await goStale(players[1], 310);
     const s = await rpc('tm_sync', auth(players[0]));
     expect(s.players).toHaveLength(1);
     await expect(rpc('tm_sync', auth(players[1]))).rejects.toThrow(/나가졌/);
+  });
+
+  it('안 누른 사람이 폰을 잠갔으면 기다리지 않고 공개 (3명 이상 투표했을 때)', async () => {
+    const { players } = await room(['M', 'F', 'M', 'F']);
+    await rpc('tm_start', auth(players[0]));
+    await voteAll(players.slice(0, 3), [true, false, true]);
+    expect((await rpc('tm_sync', auth(players[0]))).phase).toBe('voting'); // 아직 접속 중이면 기다림
+    await goStale(players[3], 25);
+    const s = await rpc('tm_sync', auth(players[0]));
+    expect(s.phase).toBe('reveal');
+    expect(s.lastResult).toMatchObject({ yes: 2, total: 3 });
+    // 돌아온 사람은 다음 질문부터 그대로 참여
+    const n = await rpc('tm_next', auth(players[0]));
+    expect(n.voterCount).toBe(4);
+    await expect(rpc('tm_vote', { ...auth(players[3]), p_yes: true })).resolves.toBeTruthy();
+  });
+
+  it('끊긴 사람을 빼면 2명뿐이면 공개하지 않고 기다린다', async () => {
+    const { players } = await room(['M', 'F', 'M']);
+    await rpc('tm_start', auth(players[0]));
+    await voteAll(players.slice(0, 2), [true, false]);
+    await goStale(players[2], 25);
+    expect((await rpc('tm_sync', auth(players[0]))).phase).toBe('voting');
+  });
+
+  it('결과 화면에서 방장 폰이 잠기면 접속 중인 사람에게 방장이 넘어가 게임이 이어진다', async () => {
+    const { players } = await room(['M', 'F', 'M']);
+    await rpc('tm_start', auth(players[0]));
+    await voteAll(players, [true, false, true]);
+    await goStale(players[0], 25);
+    const s = await rpc('tm_sync', auth(players[1]));
+    expect(s.players.find((p: any) => p.isHost).nickname).toBe('p1');
+    await expect(rpc('tm_next', auth(players[1]))).resolves.toMatchObject({ phase: 'voting', questionIndex: 1 });
   });
 
   it('마지막 사람이 나가면 방이 삭제된다', async () => {
@@ -544,16 +587,17 @@ describe('나가기 / 연결 끊김', () => {
     await goStale(players[3], 25);
     const s = await rpc('tm_start', auth(players[0]));
     expect(s.voterCount).toBe(4);
+    await rpc('tm_sync', auth(players[3])); // 다시 연결됨
     await voteAll(players.slice(0, 3), [true, true, false]);
     const after = await rpc('tm_vote', { ...auth(players[3]), p_yes: true });
     expect(after.lastResult).toMatchObject({ yes: 3, total: 4 });
   });
 
-  it('투표 중 방장이 튕기면 30초 뒤 방장이 넘어가고, 남은 사람 투표로 공개된다', async () => {
+  it('투표 중 방장이 앱을 아예 꺼서 5분 지나면 방에서 빠지고, 남은 사람 투표로 공개된다', async () => {
     const { players } = await room(['M', 'F', 'M', 'F']);
     await rpc('tm_start', auth(players[0]));
     await voteAll(players.slice(1), [true, false, true]);
-    await goStale(players[0], 35);
+    await goStale(players[0], 310);
     const s = await rpc('tm_sync', auth(players[1]));
     expect(s.players).toHaveLength(3);
     expect(s.players.find((p: any) => p.isHost).nickname).toBe('p1');
@@ -573,7 +617,7 @@ describe('남용 방지 / 정리', () => {
 
   it('틀린 코드 입장 시도도 횟수에 포함되어 무작위 대입을 막는다', async () => {
     const ip = `192.0.2.${Math.floor(Math.random() * 250)}`;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 100; i++) {
       const r = await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' }, ip);
       expect(r.error).toMatch(/없어요/);
     }

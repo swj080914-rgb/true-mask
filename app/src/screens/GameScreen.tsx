@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import type { QuestionResult, RoomState } from '../protocol';
@@ -11,7 +11,15 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
   const seats = Array.from({ length: state.voterCount }, (_, i) => i < state.votedCount);
   const me = state.players.find((p) => p.id === game.playerId);
   // 내가 무엇을 골랐는지는 화면에 남기지 않는다 (옆 사람이 폰 화면을 볼 수 있으므로)
-  const vote = (yes: boolean) => void game.vote(yes);
+  // 빠르게 두 번 누르면 두 번째는 "이미 투표했어요" 에러가 뜨므로, 질문마다 한 번만 보낸다
+  const sentFor = useRef(-1);
+  const vote = (yes: boolean) => {
+    if (sentFor.current === state.questionIndex) return;
+    sentFor.current = state.questionIndex;
+    void game.vote(yes).then((ok) => {
+      if (!ok) sentFor.current = -1; // 실패(인터넷 끊김 등)하면 다시 누를 수 있게
+    });
+  };
 
   const progress = `${state.questionIndex + 1} / ${state.questionCount}`;
   const isLast = state.questionIndex + 1 >= state.questionCount;
@@ -31,7 +39,7 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
         </View>
       </View>
       <Card style={s.qCard}>
-        <Text testID="question" style={s.question}>{state.currentQuestion}</Text>
+        <Text testID="question" style={s.question} lineBreakStrategyIOS="hangul-word">{state.currentQuestion}</Text>
       </Card>
 
       {state.phase === 'voting' ? (
@@ -96,7 +104,7 @@ export function ResultView({ result, compact, action }: { result: QuestionResult
   const pct = result.total ? result.yes / result.total : 0;
   return (
     <Card style={compact ? undefined : { alignItems: 'center' }}>
-      {compact && <Text style={s.histQ}>{result.question}</Text>}
+      {compact && <Text style={s.histQ} lineBreakStrategyIOS="hangul-word">{result.question}</Text>}
       <Text testID="yes-count" style={compact ? s.bigCompact : s.big}>
         <Text style={{ color: C.yes }}>{result.yes}</Text>
         {!compact && <Text style={s.unit}>명</Text>}

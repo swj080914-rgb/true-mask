@@ -31,7 +31,7 @@ export const COPY = {
 
   // ── 질문을 눌렀을 때 아래에서 올라오는 선택창 ─────────────────
   sheetTitle: '“예”에 남녀 둘 다 있을까?',
-  sheetAd: '📺 광고 보고 이 질문만 보기',
+  sheetAd: '광고 보고 이 질문만 보기', // 앞에 AD TV 그림이 붙어요 (assets/ad-tv.png)
   sheetOneGame: `이번 판 전부 보기 · ${PRICE.oneGame}`,
   sheetLifetime: `GOLD MASK · ${PRICE.lifetime}`, // 앞에 금색 GOLD MASK 그림이 붙어요
   sheetFooter: '나만 볼 수 있어요. 내가 열었는지는 아무도 몰라요.',

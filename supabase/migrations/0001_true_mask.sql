@@ -205,11 +205,12 @@ create or replace function truemask.online_since() returns timestamptz
 language sql stable set search_path = truemask, pg_temp
 as $$ select now() - interval '20 seconds' $$;
 
--- 이 시간 넘게 신호가 없으면(인터넷 끊김, 앱 종료) 방에서 내보낸다.
--- 방장이었다면 남은 사람에게 방장이 넘어간다.
+-- 이 시간 넘게 신호가 없으면(앱 종료, 오래 자리 비움) 방에서 내보낸다.
+-- 폰 화면이 꺼지거나 카톡 하러 잠깐 나가도 신호가 멈추므로 넉넉하게 잡는다.
+-- 그 사이 게임은 멈추지 않는다: 끊긴 사람은 투표를 기다리지 않고(maybe_reveal), 방장이면 넘어간다(enter).
 create or replace function truemask.gone_before() returns timestamptz
 language sql stable set search_path = truemask, pg_temp
-as $$ select now() - interval '30 seconds' $$;
+as $$ select now() - interval '5 minutes' $$;
 
 create or replace function truemask.fail(msg text) returns void
 language plpgsql set search_path = truemask, pg_temp
@@ -352,7 +353,14 @@ begin
   select count(*) into n_voters from players where room_id = p_room and is_voter;
   select count(*) into n_voted from votes v join players p on p.id = v.player_id
     where v.room_id = p_room and p.is_voter;
+  -- 모두 투표했거나, 아직 안 한 사람이 전부 연결이 끊긴 상태(폰 잠김 등)면 공개한다.
+  -- 익명성을 위해 끊긴 사람을 빼고 공개할 때는 3명 이상 투표했어야 한다.
   if n_voters > 0 and n_voted >= n_voters then
+    perform reveal(p_room);
+  elsif n_voted >= 3 and not exists (
+    select 1 from players p where p.room_id = p_room and p.is_voter and p.last_seen > online_since()
+      and not exists (select 1 from votes v where v.player_id = p.id)
+  ) then
     perform reveal(p_room);
   end if;
 end $$;
@@ -401,6 +409,32 @@ begin
   end if;
 end $$;
 
+-- 누가 폰을 잠가도 게임이 멈추지 않게: 방장이 끊겼으면 접속 중인 사람에게 넘기고,
+-- 안 누른 사람이 모두 끊긴 상태면 남은 투표로 공개한다. 모든 요청(하트비트 포함)마다 확인한다.
+create or replace function truemask.keep_going(p_room uuid) returns void
+language plpgsql set search_path = truemask, pg_temp
+as $$
+declare
+  r rooms;
+  v_new uuid;
+begin
+  select * into r from rooms where id = p_room;
+  if not found then return; end if;
+  if not exists (select 1 from players where id = r.host_id and last_seen > online_since()) then
+    select id into v_new from players
+     where room_id = p_room and last_seen > online_since()
+     order by joined_at limit 1;
+    if v_new is not null and v_new is distinct from r.host_id then
+      update rooms set host_id = v_new where id = p_room;
+      perform bump(p_room);
+    end if;
+  end if;
+  if r.phase = 'voting' then
+    perform maybe_reveal(p_room);
+    if (select phase from rooms where id = p_room) <> 'voting' then perform bump(p_room); end if;
+  end if;
+end $$;
+
 -- 호출자 확인 + 방 잠금 + 하트비트 + 정리. 모든 공개 함수의 입구.
 create or replace function truemask.enter(p_player uuid, p_secret uuid) returns truemask.players
 language plpgsql set search_path = truemask, pg_temp
@@ -423,6 +457,7 @@ begin
   update players set last_seen = now() where id = p_player;
   perform cleanup(room);
   if was_offline then perform bump(room); end if;
+  perform keep_going(room);
   return p;
 end $$;
 
@@ -598,7 +633,7 @@ declare
   r rooms;
   p players;
 begin
-  if rate_limited('join', 30, interval '10 minutes') then
+  if rate_limited('join', 100, interval '10 minutes') then
     perform fail('입장 시도가 너무 많아요. 몇 분 뒤에 다시 시도해 주세요.');
   end if;
   select * into r from rooms where code = upper(btrim(coalesce(p_code, ''))) for update;

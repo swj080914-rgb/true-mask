@@ -14,6 +14,13 @@ import { Intro } from './src/Intro';
 import { BannerAd } from './src/BannerAd';
 import { ADS_AVAILABLE } from './src/purchases';
 
+// 웹: 한글이 단어 중간에서 줄바꿈되지 않게 (예: "서운 / 한"). 너무 긴 단어만 어쩔 수 없이 자른다.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const st = document.createElement('style');
+  st.textContent = '*{word-break:keep-all;overflow-wrap:anywhere}';
+  document.head.appendChild(st);
+}
+
 // 폰트와 저장된 방 확인이 끝날 때까지 폰의 로딩 화면(스플래시)을 유지한다
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

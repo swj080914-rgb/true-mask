@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import type { RoomState } from '../protocol';
 import { Button, C } from '../ui';
@@ -61,7 +61,7 @@ export function PurchaseSheet({ game, state, questionIdx, onClose, onWatchAd }: 
             <>
               <Text style={s.title}>{COPY.sheetTitle}</Text>
               {canAd && (
-                <Button testID="sheet-ad" kind="secondary" title={COPY.sheetAd} onPress={() => onWatchAd(questionIdx!)} style={s.btn} />
+                <Button testID="sheet-ad" kind="secondary" title={COPY.sheetAd} icon={<Image source={AD_TV} style={s.adTv} />} onPress={() => onWatchAd(questionIdx!)} style={s.btn} />
               )}
               {PURCHASES_AVAILABLE ? (
                 <>
@@ -90,7 +90,10 @@ export function PurchaseSheet({ game, state, questionIdx, onClose, onWatchAd }: 
   );
 }
 
+const AD_TV = require('../../assets/ad-tv.png'); // 가로 338 / 세로 318
+
 const s = StyleSheet.create({
+  adTv: { width: 32, height: 32 * (318 / 338) },
   backdrop: { flex: 1, backgroundColor: 'rgba(5,3,12,0.7)', justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2, borderColor: C.cardBorder,
