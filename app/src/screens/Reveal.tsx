@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import type { QuestionResult } from '../protocol';
 import { C, Card, DISPLAY_FONT } from '../ui';
-import { Mascot } from '../Mascot';
+import { MaskIcon, Mascot } from '../Mascot';
 import { COPY } from '../copy';
 
 const STEP_MS = 650; // 카운트다운 한 칸
@@ -93,19 +93,34 @@ function MaskedReveal({ result, onDone }: { result: QuestionResult; onDone: () =
 
 /** 숫자 없이 "누군가는 거짓말을 했다 / 모두 솔직했다"만 보여준다 */
 export function MaskedResult({ result, compact }: { result: QuestionResult; compact?: boolean }) {
+  const lied = result.yes > 0;
+  const text = lied ? COPY.maskedYes : COPY.maskedNo;
+  const h = compact ? 20 : 30; // 그림 높이 (글자 크기에 맞춤)
+  // 글자 앞에 붙는 그림: 두리번거리는 눈 / 살짝 기울여 웃는 가면
+  const icon = lied ? (
+    <Image source={EYES} style={{ width: h * EYES_RATIO, height: h }} resizeMode="contain" />
+  ) : (
+    <View style={{ transform: [{ rotate: '-14deg' }] }}>
+      <MaskIcon width={h * 1.5} />
+    </View>
+  );
   return (
     <Card style={compact ? undefined : { alignItems: 'center', paddingVertical: 26 }}>
       {compact && <Text style={s.histQ}>{result.question}</Text>}
-      <Text testID="masked-result" style={[s.masked, compact && s.maskedCompact, { color: result.yes > 0 ? C.gold : C.yes }]}>
-        {(() => {
-          const text = result.yes > 0 ? COPY.maskedYes : COPY.maskedNo;
-          return compact ? text.replace(/\n/g, ' ') : text; // 결과 목록에서는 한 줄로
-        })()}
+      <Text
+        testID="masked-result"
+        // 같은 색 그림자를 살짝 입혀 획을 더 두껍게 (한글 기본 글꼴은 900보다 굵어지지 않는다)
+        style={[s.masked, compact && s.maskedCompact, { color: lied ? C.gold : C.yes, textShadowColor: lied ? C.gold : C.yes }]}
+      >
+        <View style={[s.inlineIcon, compact && s.inlineIconCompact]}>{icon}</View>
+        {compact ? text.replace(/\n/g, ' ') : text /* 결과 목록에서는 한 줄로 */}
       </Text>
-      {!compact && <Text style={s.sub}>{COPY.maskedSub}</Text>}
     </Card>
   );
 }
+
+const EYES = require('../../assets/eyes.png');
+const EYES_RATIO = 132 / 59; // eyes.png 의 가로 / 세로
 
 /** 숫자가 0부터 올라가고 막대가 차오른다 */
 function CountUp({ result, onDone }: { result: QuestionResult; onDone: () => void }) {
@@ -157,7 +172,9 @@ const s = StyleSheet.create({
   sub: { color: C.sub, fontSize: 14, textAlign: 'center', marginTop: 6 },
   bar: { height: 14, backgroundColor: C.inset, borderRadius: 7, alignSelf: 'stretch', marginTop: 14, overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 7 },
-  masked: { fontSize: 24, fontWeight: '900', textAlign: 'center', lineHeight: 34 },
-  maskedCompact: { fontSize: 17, lineHeight: 24, textAlign: 'left', marginTop: 6 },
+  masked: { fontSize: 27, fontWeight: '900', textAlign: 'center', lineHeight: 38, textShadowRadius: 1.2, textShadowOffset: { width: 0, height: 0 } },
+  maskedCompact: { fontSize: 18, lineHeight: 26, textAlign: 'left', marginTop: 6, textShadowRadius: 0.8 },
+  inlineIcon: { marginRight: 8, marginBottom: -9 },
+  inlineIconCompact: { marginRight: 6, marginBottom: -6 },
   histQ: { color: C.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
 });
