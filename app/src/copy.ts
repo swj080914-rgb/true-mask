@@ -5,8 +5,8 @@
  */
 
 export const PRICE = {
-  oneGame: '₩2,200',
-  lifetime: '₩7,500',
+  oneGame: '₩1,500',
+  lifetime: '₩4,900',
 };
 
 export const COPY = {
@@ -28,6 +28,13 @@ export const COPY = {
   // ── 최종 결과 화면 ────────────────────────────────────────────
   finishedGuide: '궁금한 질문을 눌러보세요 · 나만 볼 수 있어요',
   finishedAllButton: `이번 판 전부 보기 · ${PRICE.oneGame}`, // 앞에 흰 가면 그림이 붙어요
+
+  // ── 지난 게임 결과 (방을 나가거나 "한 판 더"를 눌러도 24시간 동안 다시 볼 수 있어요) ──
+  pastButton: '지난 게임 결과 보기', // 홈 · 대기실 버튼
+  pastTitle: '지난 게임 결과',
+  pastNote: '게임이 끝나고 24시간 동안 다시 볼 수 있어요',
+  pastHome: '홈으로', // 방 밖에서 볼 때
+  pastBack: '대기실로 돌아가기', // 대기실에서 열었을 때
 
   // ── 질문을 눌렀을 때 아래에서 올라오는 선택창 ─────────────────
   sheetTitle: '“예”에 남녀 둘 다 있을까?',

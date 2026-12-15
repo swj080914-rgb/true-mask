@@ -40,6 +40,8 @@ export interface RoomState {
   code: string;
   mode: Mode;
   questionCount: number;
+  /** 최종 결과의 내 자리 번호 (finished 일 때만). 방을 나가도 이 번호로 결과를 다시 보고 결제할 수 있다 */
+  myTicket?: string | null;
   /** 내가 이번 판 전부 볼 수 있는지 (나에게만 오는 값. 다른 사람이 샀는지는 알 수 없다) */
   myPass: 'lifetime' | 'oneGame' | null;
   /** 내 결제 칸: none 안 보임 / open 살 수 있음 / blocked 방에 한 성별이 1명뿐이라 막힘 */
@@ -51,5 +53,18 @@ export interface RoomState {
   votedCount: number;
   voterCount: number;
   lastResult: QuestionResult | null;
+  history: QuestionResult[];
+}
+
+/**
+ * 끝난 게임 하나의 내 결과 (방을 나가거나 "한 판 더"를 눌러도 24시간 동안 남는다).
+ * 결제 관련 값은 모두 나에게만 오는 값이다.
+ */
+export interface PastGame {
+  ticketId: string;
+  mode: Mode;
+  finishedAt: string;
+  myPass: 'lifetime' | 'oneGame' | null;
+  purchase: 'none' | 'open' | 'blocked';
   history: QuestionResult[];
 }

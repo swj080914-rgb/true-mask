@@ -1,6 +1,7 @@
 import { Share, StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type RoomState } from '../protocol';
+import { COPY } from '../copy';
 import { Button, C, Card, Character, DISPLAY_FONT, Label, Segmented, avatarColor } from '../ui';
 
 export function LobbyScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
@@ -74,6 +75,9 @@ export function LobbyScreen({ game, state, isHost }: { game: Game; state: RoomSt
         </>
       ) : (
         <Text style={s.center}>방장이 게임을 시작하길 기다리는 중…</Text>
+      )}
+      {game.past && (
+        <Button testID="open-past" title={COPY.pastButton} kind="secondary" onPress={game.openPast} />
       )}
       <Button title="방 나가기" kind="ghost" onPress={game.leave} />
     </View>
