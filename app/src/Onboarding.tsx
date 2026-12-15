@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Button, C, Character, StarField, avatarColor } from './ui';
-import { Mascot } from './Mascot';
+import { Button, C, Character, DISPLAY_FONT, StarField } from './ui';
 import { COPY } from './copy';
 
 const SEEN_KEY = 'truemask.guideSeen';
@@ -19,21 +18,10 @@ export async function shouldShowGuide(): Promise<boolean> {
 
 const NATIVE = Platform.OS !== 'web';
 
-/** 장마다 위쪽 그림 */
-function Art({ page }: { page: number }) {
-  if (page === 0) {
-    return (
-      <View style={s.row}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={{ marginLeft: i ? -12 : 0 }}>
-            <Character kind="anon" color={avatarColor(i)} size={70} bg={C.inset} ring={C.bg} />
-          </View>
-        ))}
-      </View>
-    );
-  }
-  if (page === 1) {
-    return (
+/** 1장: 예 / 아니오 버튼 + 이름 없는 투표자들 */
+function VoteArt() {
+  return (
+    <View style={{ alignItems: 'center', gap: 18 }}>
       <View style={s.row}>
         <View style={[s.pill, { backgroundColor: C.yes, borderBottomColor: C.yesDark }]}>
           <Text style={[s.pillText, { color: '#03251A' }]}>예</Text>
@@ -42,10 +30,62 @@ function Art({ page }: { page: number }) {
           <Text style={s.pillText}>아니오</Text>
         </View>
       </View>
-    );
-  }
-  return <Mascot width={190} />;
+      <View style={[s.row, { gap: 8 }]}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <Character key={i} kind="anon" color={C.accent} size={38} bg={C.inset} />
+        ))}
+      </View>
+    </View>
+  );
 }
+
+/** 2장: 실제 결과 화면처럼 "예" 숫자 + 막대 */
+function CountArt() {
+  return (
+    <View style={[s.card, { alignItems: 'center' }]}>
+      <Text style={s.big}>
+        <Text style={{ color: C.yes }}>3</Text>
+        <Text style={s.unit}>명</Text>
+      </Text>
+      <Text style={s.cardSub}>5명 중 “예”라고 답한 사람</Text>
+      <View style={s.bar}>
+        <View style={[s.barFill, { width: '60%' }]} />
+      </View>
+    </View>
+  );
+}
+
+/** 3장: 최종 결과의 잠긴 줄 → 잠시 뒤 열려서 "남녀 둘 다" */
+function GenderArt() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setOpen((o) => !o), 1600);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <View style={s.card}>
+      <View style={s.headRow}>
+        <Text style={s.cardQ}>Q. 이 방에 이상형이 있다</Text>
+        <Text style={s.small}>
+          <Text style={{ color: C.yes }}>3</Text> / 5명
+        </Text>
+      </View>
+      {open ? (
+        <View style={[s.line, s.lineOpen]}>
+          <Text style={[s.lineText, { color: C.gold, opacity: 1 }]}>{COPY.both}</Text>
+          <Text style={s.lineMeta}>나만 보여요</Text>
+        </View>
+      ) : (
+        <View style={[s.line, s.lineLocked]}>
+          <Text style={s.lineText}>{COPY.locked}</Text>
+          <Text style={s.lineTap}>{COPY.lockedTap}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const ARTS = [VoteArt, CountArt, GenderArt];
 
 /** 처음 켰을 때 한 번 나오는 3장짜리 게임 설명. 홈의 "게임 방법"으로 다시 볼 수 있다. */
 export function Onboarding({ onDone }: { onDone: () => void }) {
@@ -65,6 +105,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   };
 
   const g = COPY.guide[page];
+  const PageArt = ARTS[page];
   return (
     <View style={[StyleSheet.absoluteFill, s.wrap, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
       <StarField />
@@ -79,7 +120,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         style={[s.body, { opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}
       >
         <View style={s.art}>
-          <Art page={page} />
+          <PageArt />
         </View>
         <Text style={s.title} accessibilityRole="header">{g.title}</Text>
         <Text style={s.text}>{g.body}</Text>
@@ -105,7 +146,24 @@ const s = StyleSheet.create({
   top: { height: 32, alignItems: 'flex-end', justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },
   skip: { color: C.sub, fontSize: 15, fontWeight: '700' },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },
-  art: { height: 150, alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
+  card: {
+    width: 290, backgroundColor: C.card, borderRadius: 22, borderWidth: 2, borderColor: C.cardBorder, padding: 16,
+  },
+  big: { fontFamily: DISPLAY_FONT, fontSize: 64, lineHeight: 70 },
+  unit: { color: C.text, fontSize: 22, fontWeight: '900' },
+  cardSub: { color: C.sub, fontSize: 13, fontWeight: '700' },
+  bar: { height: 12, backgroundColor: C.inset, borderRadius: 6, alignSelf: 'stretch', marginTop: 12, overflow: 'hidden' },
+  barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 6 },
+  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  cardQ: { color: C.text, fontSize: 14, fontWeight: '800', flexShrink: 1 },
+  small: { fontFamily: DISPLAY_FONT, color: C.sub, fontSize: 18 },
+  line: { marginTop: 12, borderRadius: 14, borderWidth: 2, paddingVertical: 10, paddingHorizontal: 10, alignItems: 'center', minHeight: 62, justifyContent: 'center' },
+  lineLocked: { borderColor: C.cardBorder, borderStyle: 'dashed', backgroundColor: C.inset },
+  lineOpen: { borderColor: C.goldDark, backgroundColor: '#2A1F3F' },
+  lineText: { color: C.text, fontSize: 14, fontWeight: '900', opacity: 0.75, textAlign: 'center' },
+  lineTap: { color: C.gold, fontSize: 12, fontWeight: '800', marginTop: 4 },
+  lineMeta: { color: C.sub, fontSize: 11, fontWeight: '700', marginTop: 4 },
+  art: { minHeight: 170, alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pill: { minWidth: 110, height: 64, borderRadius: 20, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   pillText: { color: C.text, fontSize: 22, fontWeight: '900' },
