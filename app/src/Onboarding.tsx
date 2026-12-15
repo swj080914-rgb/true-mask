@@ -7,12 +7,12 @@ import { COPY } from './copy';
 
 const SEEN_KEY = 'truemask.guideSeen';
 
-/** 처음 켠 폰인지 (게임 설명을 아직 안 봤는지). 저장소를 못 읽으면 보여주지 않는다 */
+/** 처음 켠 폰인지 (게임 설명을 아직 안 봤는지). 저장소를 못 읽으면 보여준다 (설명을 못 보는 것보다 낫다) */
 export async function shouldShowGuide(): Promise<boolean> {
   try {
     return (await AsyncStorage.getItem(SEEN_KEY)) !== '1';
   } catch {
-    return false;
+    return true;
   }
 }
 
