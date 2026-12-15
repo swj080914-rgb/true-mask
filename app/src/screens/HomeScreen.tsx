@@ -3,7 +3,7 @@ import { Animated, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInpu
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type Gender } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, Label, ModeGuide, Segmented } from '../ui';
-import { Mascot } from '../Mascot';
+import { Mascot, MaskIcon } from '../Mascot';
 import { COPY } from '../copy';
 import { PURCHASES_AVAILABLE } from '../purchases';
 import { GoldMask, GoldMaskHint, useGoldMaskToggle, SecretNotice } from '../GoldMask';
@@ -166,7 +166,9 @@ export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: ()
       />
       {!game.connected && <Text style={s.offline}>서버에 연결하는 중…</Text>}
       <LifetimeCard game={game} />
-      {onShowGuide && <Button testID="show-guide" kind="ghost" title={COPY.guideReopen} onPress={onShowGuide} />}
+      {onShowGuide && (
+        <Button testID="show-guide" kind="secondary" title={COPY.guideReopen} icon={<MaskIcon width={30} />} onPress={onShowGuide} />
+      )}
     </View>
   );
 }

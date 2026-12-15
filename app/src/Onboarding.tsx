@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, C, Character, DISPLAY_FONT, StarField } from './ui';
 import { COPY } from './copy';
+import { Burst, usePop } from './fx';
 
 const SEEN_KEY = 'truemask.guideSeen';
 const AD_IMG = require('../assets/ad-tv.png');
@@ -28,52 +29,6 @@ function useSteps(durations: number[]) {
     return () => clearTimeout(t);
   }, [step, durations]);
   return step;
-}
-
-/** 값이 바뀔 때마다 0 → 1 로 튀어 오르는 애니메이션 값 */
-function usePop(trigger: unknown, opts: { friction?: number; tension?: number } = {}) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    v.setValue(0);
-    Animated.spring(v, { toValue: 1, friction: opts.friction ?? 4, tension: opts.tension ?? 140, useNativeDriver: NATIVE }).start();
-  }, [trigger, v, opts.friction, opts.tension]);
-  return v;
-}
-
-/** 금색 반짝이가 사방으로 터진다 (trigger 가 바뀔 때마다) */
-function Burst({ trigger, radius = 90 }: { trigger: unknown; radius?: number }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    v.setValue(0);
-    Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
-  }, [trigger, v]);
-  return (
-    <View pointerEvents="none" style={s.burst}>
-      {Array.from({ length: 10 }, (_, i) => {
-        const a = (i / 10) * Math.PI * 2;
-        const r = radius * (i % 2 ? 0.75 : 1);
-        return (
-          <Animated.Text
-            key={i}
-            style={[
-              s.spark,
-              i % 3 === 0 && { color: C.yes },
-              {
-                opacity: v.interpolate({ inputRange: [0, 0.15, 0.7, 1], outputRange: [0, 1, 1, 0] }),
-                transform: [
-                  { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(a) * r] }) },
-                  { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(a) * r] }) },
-                  { scale: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.2, 1.3, 0.6] }) },
-                ],
-              },
-            ]}
-          >
-            ✦
-          </Animated.Text>
-        );
-      })}
-    </View>
-  );
 }
 
 /* ───────── 1장: 몰래 투표 ───────── */
@@ -413,8 +368,6 @@ const s = StyleSheet.create({
   goldImg: { width: 44, height: 33 },
   optText: { color: C.text, fontSize: 12, fontWeight: '900' },
   or: { color: C.sub, fontSize: 11, fontWeight: '800' },
-  burst: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  spark: { position: 'absolute', color: C.gold, fontSize: 18 },
   title: { color: C.text, fontSize: 30, fontWeight: '900', textAlign: 'center', letterSpacing: -0.6, lineHeight: 38 },
   text: { color: C.sub, fontSize: 16, lineHeight: 25, textAlign: 'center', marginTop: 14, fontWeight: '600' },
   note: { color: C.gold, fontSize: 13, fontWeight: '800', marginTop: 14 },

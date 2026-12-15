@@ -4,6 +4,7 @@ import type { QuestionResult } from '../protocol';
 import { C, Card, DISPLAY_FONT } from '../ui';
 import { MaskIcon, Mascot } from '../Mascot';
 import { COPY } from '../copy';
+import { Burst } from '../fx';
 
 const STEP_MS = 650; // 카운트다운 한 칸
 const COUNT_MS = 1100; // 숫자 올라가는 시간
@@ -127,6 +128,7 @@ function CountUp({ result, onDone }: { result: QuestionResult; onDone: () => voi
   const v = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(0);
+  const [landed, setLanded] = useState(false);
 
   useEffect(() => {
     const id = v.addListener(({ value }) => setShown(Math.round(value)));
@@ -137,8 +139,11 @@ function CountUp({ result, onDone }: { result: QuestionResult; onDone: () => voi
         easing: Easing.out(Easing.cubic),
         useNativeDriver: false,
       }),
-      Animated.spring(pop, { toValue: 1, friction: 3, tension: 140, useNativeDriver: false }),
-    ]).start(() => onDone());
+      Animated.timing(pop, { toValue: 0, duration: 0, useNativeDriver: false }),
+    ]).start(() => {
+      setLanded(true); // 숫자가 멈추는 순간 반짝이가 터지고 카드가 빛난다
+      Animated.spring(pop, { toValue: 1, friction: 3, tension: 140, useNativeDriver: false }).start(() => onDone());
+    });
     return () => v.removeListener(id);
   }, []);
 
@@ -150,7 +155,8 @@ function CountUp({ result, onDone }: { result: QuestionResult; onDone: () => voi
   const scale = pop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.25, 1] });
 
   return (
-    <Card style={{ alignItems: 'center' }}>
+    <Card style={[{ alignItems: 'center' }, landed && { borderColor: C.yes }]}>
+      {landed && result.yes > 0 && <Burst trigger={landed} radius={130} />}
       <Animated.Text testID="yes-count" style={[s.big, { transform: [{ scale }] }]}>
         <Text style={{ color: C.yes }}>{shown}</Text>
         <Text style={s.unit}>명</Text>

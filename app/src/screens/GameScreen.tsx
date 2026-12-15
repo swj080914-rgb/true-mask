@@ -4,6 +4,8 @@ import type { Game } from '../useGame';
 import type { QuestionResult, RoomState } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, MODE_LABEL, ModeIcon } from '../ui';
 import { MaskedResult, Reveal } from './Reveal';
+import { Animated } from 'react-native';
+import { usePop } from '../fx';
 
 /** 투표 중 화면 + 결과 공개 화면 */
 export function GameScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
@@ -60,10 +62,7 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
           </Text>
           <View style={s.chips}>
             {seats.map((done, i) => (
-              <View key={i} style={s.chip}>
-                <Character kind="anon" color={done ? C.accent : C.cardBorder} size={44} bg={C.inset} dim={!done} />
-                {done && <Text style={s.check}>✓</Text>}
-              </View>
+              <Seat key={i} done={done} />
             ))}
           </View>
         </>
@@ -84,6 +83,19 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
         )
       )}
     </View>
+  );
+}
+
+/** 투표 현황 한 칸. 누가 투표하면 튀어 오르며 켜진다 */
+function Seat({ done }: { done: boolean }) {
+  const pop = usePop(done);
+  const lift = done ? pop.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) : 0;
+  const scale = done ? pop.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) : 1;
+  return (
+    <Animated.View style={[s.chip, { transform: [{ translateY: lift }, { scale }] }]}>
+      <Character kind="anon" color={done ? C.accent : C.cardBorder} size={44} bg={C.inset} ring={done ? C.gold : undefined} dim={!done} />
+      {done && <Text style={s.check}>✓</Text>}
+    </Animated.View>
   );
 }
 
