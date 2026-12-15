@@ -6,8 +6,8 @@ import { MaskIcon, Mascot } from '../Mascot';
 import { COPY } from '../copy';
 import { Burst } from '../fx';
 
-const STEP_MS = 650; // 카운트다운 한 칸
-const COUNT_MS = 1100; // 숫자 올라가는 시간
+const STEP_MS = 1000; // 카운트다운 한 칸 (3 · 2 · 1 을 실제 1초씩)
+const COUNT_MS = 1400; // 숫자 올라가는 시간
 
 /**
  * 결과를 바로 보여주지 않고 뜸을 들인다.

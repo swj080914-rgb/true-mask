@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import type { QuestionResult, RoomState } from '../protocol';
@@ -8,20 +8,65 @@ import { Animated } from 'react-native';
 import { usePop } from '../fx';
 
 /** 투표 중 화면 + 결과 공개 화면 */
+/** 마지막 사람이 투표하면 바로 결과로 넘어가지 않고, 모두 투표한 모습을 이만큼 보여준다 */
+const ALL_VOTED_HOLD_MS = 1600;
+
 export function GameScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
+  // 이 질문의 투표 화면을 이 폰에서 봤다면, 결과로 넘어갈 때 "모두 투표 완료"를 잠깐 보여준다
+  // (앱을 다시 켜서 결과 중간에 들어온 경우엔 바로 결과)
+  const seenVoting = useRef(-1);
+  const hold = useRef<{ q: number; until: number } | null>(null);
+  const [, rerender] = useState(0);
+  if (state.phase === 'voting') seenVoting.current = state.questionIndex;
+  else if (seenVoting.current === state.questionIndex && hold.current?.q !== state.questionIndex) {
+    hold.current = { q: state.questionIndex, until: Date.now() + ALL_VOTED_HOLD_MS };
+  }
+  const holding = state.phase !== 'voting' && hold.current?.q === state.questionIndex && Date.now() < hold.current.until;
+  useEffect(() => {
+    if (!holding || !hold.current) return;
+    const t = setTimeout(() => rerender((n) => n + 1), hold.current.until - Date.now());
+    return () => clearTimeout(t);
+  }, [holding]);
+
+  // 결과가 나오면 서버의 투표 기록은 지워지므로, 잠깐 보여줄 땐 결과의 인원수로 채운다
+  const votedCount = holding ? (state.lastResult?.total ?? state.voterCount) : state.votedCount;
+  const voterCount = Math.max(state.voterCount, votedCount);
   // 투표 현황은 이름·순서 없이 "투표한 사람 수"만큼 불을 켠다. 누가 먼저 눌렀는지도 알 수 없게 한다.
-  const seats = Array.from({ length: state.voterCount }, (_, i) => i < state.votedCount);
+  const seats = Array.from({ length: voterCount }, (_, i) => i < votedCount);
   const me = state.players.find((p) => p.id === game.playerId);
   // 내가 무엇을 골랐는지는 화면에 남기지 않는다 (옆 사람이 폰 화면을 볼 수 있으므로)
   // 빠르게 두 번 누르면 두 번째는 "이미 투표했어요" 에러가 뜨므로, 질문마다 한 번만 보낸다
   const sentFor = useRef(-1);
+  // 누르자마자 "투표 완료"로 바꾼다 (서버 답을 기다리면 잠깐 멈춘 것처럼 보이므로)
+  const [sentQ, setSentQ] = useState(-1);
   const vote = (yes: boolean) => {
     if (sentFor.current === state.questionIndex) return;
     sentFor.current = state.questionIndex;
+    setSentQ(state.questionIndex);
     void game.vote(yes).then((ok) => {
-      if (!ok) sentFor.current = -1; // 실패(인터넷 끊김 등)하면 다시 누를 수 있게
+      if (!ok) {
+        sentFor.current = -1; // 실패(인터넷 끊김 등)하면 다시 누를 수 있게
+        setSentQ(-1);
+      }
     });
   };
+  const voted = holding || !!me?.hasVoted || sentQ === state.questionIndex;
+  const allVoted = holding || (voterCount > 0 && votedCount >= voterCount);
+
+  // 다음 질문: 누르면 바로 버튼을 내리고 짧게 "넘어가는 중"을 보여준다 (빙글 도는 표시 대신)
+  const [nextFor, setNextFor] = useState(-1);
+  const goNext = () => {
+    if (nextFor === state.questionIndex) return;
+    setNextFor(state.questionIndex);
+    game.next();
+  };
+  useEffect(() => {
+    if (!game.busy && nextFor === state.questionIndex && state.phase !== 'voting') {
+      // 실패해서 같은 질문에 남아 있으면 다시 누를 수 있게
+      const t = setTimeout(() => setNextFor(-1), 4000);
+      return () => clearTimeout(t);
+    }
+  }, [game.busy, nextFor, state.questionIndex, state.phase]);
 
   const progress = `${state.questionIndex + 1} / ${state.questionCount}`;
   const isLast = state.questionIndex + 1 >= state.questionCount;
@@ -44,12 +89,12 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
         <Text testID="question" style={s.question} lineBreakStrategyIOS="hangul-word">{state.currentQuestion}</Text>
       </Card>
 
-      {state.phase === 'voting' ? (
+      {state.phase === 'voting' || holding ? (
         <>
-          {me?.hasVoted ? (
+          {voted ? (
             <Card style={{ alignItems: 'center' }}>
               <Character kind="anon" color={C.accent} size={64} bg={C.inset} ring={C.gold} />
-              <Text testID="voted" style={s.voted}>투표 완료</Text>
+              <Text testID="voted" style={s.voted}>{allVoted ? '모두 투표 완료!' : '투표 완료'}</Text>
             </Card>
           ) : (
             <View style={s.voteRow}>
@@ -57,8 +102,8 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
               <Button testID="vote-no" kind="no" title="아니오" onPress={() => vote(false)} style={s.voteBtn} textStyle={s.voteText} />
             </View>
           )}
-          <Text testID="vote-progress" style={s.center}>
-            {state.votedCount} / {state.voterCount}명 투표 완료
+          <Text testID="vote-progress" style={[s.center, allVoted && s.allDone]}>
+            {allVoted ? `${votedCount}명 모두 투표했어요 · 결과 공개!` : `${votedCount} / ${voterCount}명 투표 완료`}
           </Text>
           <View style={s.chips}>
             {seats.map((done, i) => (
@@ -74,7 +119,11 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
             result={state.lastResult}
             footer={
               isHost ? (
-                <Button testID="next" title={isLast ? '최종 결과 보기' : '다음 질문'} onPress={game.next} loading={game.busy} />
+                nextFor === state.questionIndex ? (
+                  <Text style={s.moving}>{isLast ? '최종 결과로 가는 중…' : '다음 질문으로 넘어가는 중…'}</Text>
+                ) : (
+                  <Button testID="next" title={isLast ? '최종 결과 보기' : '다음 질문'} onPress={goNext} />
+                )
               ) : (
                 <Text style={s.center}>방장이 다음으로 넘기길 기다리는 중…</Text>
               )
@@ -153,6 +202,8 @@ const s = StyleSheet.create({
   lock: { color: C.sub, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   sub: { color: C.sub, fontSize: 14, textAlign: 'center', marginTop: 6 },
   center: { color: C.sub, textAlign: 'center', fontWeight: '600' },
+  allDone: { color: C.gold, fontWeight: '900', fontSize: 16 },
+  moving: { color: C.gold, textAlign: 'center', fontWeight: '800', minHeight: 56, lineHeight: 56 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   chip: { alignItems: 'center' },
   check: {
