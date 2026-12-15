@@ -38,7 +38,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#110B22"
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {
