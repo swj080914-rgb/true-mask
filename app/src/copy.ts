@@ -5,8 +5,8 @@
  */
 
 export const PRICE = {
-  oneGame: '₩2,200',
-  lifetime: '₩7,500',
+  oneGame: '₩1,500',
+  lifetime: '₩4,900',
 };
 
 export const COPY = {
@@ -21,13 +21,19 @@ export const COPY = {
   lockedTap: '눌러서 나만 보기',
   both: '“예”에 남녀 둘 다 있어요',
   one: '“예”는 한쪽 성별뿐이에요',
-  hidden: '익명 보호로 이 질문은 볼 수 없어요',
+  hidden: '익명성을 위해 이 질문은 볼 수 없어요',
   blocked: '남자나 여자가 한 명뿐이라 이번 판은 못 열어요',
   blockedOwner: '남자나 여자가 1명뿐인 방이라\n이번 판은 GOLD MASK가 작동하지 않아요',
 
   // ── 최종 결과 화면 ────────────────────────────────────────────
   finishedGuide: '궁금한 질문을 눌러보세요 · 나만 볼 수 있어요',
   finishedAllButton: `이번 판 전부 보기 · ${PRICE.oneGame}`, // 앞에 흰 가면 그림이 붙어요
+
+  // ── 지난 게임 결과 (방을 나가거나 "한 판 더"를 눌러도 24시간 동안 다시 볼 수 있어요) ──
+  pastButton: '지난 게임 결과 보기', // 홈 버튼 (바로 이전 게임 하나만)
+  pastTitle: '지난 게임 결과',
+  pastNote: '게임이 끝나고 24시간 동안 다시 볼 수 있어요',
+  pastHome: '홈으로',
 
   // ── 질문을 눌렀을 때 아래에서 올라오는 선택창 ─────────────────
   sheetTitle: '“예”에 남녀 둘 다 있을까?',
@@ -45,9 +51,8 @@ export const COPY = {
   payLifetimeName: 'GOLD MASK',
   payLifetimeDesc: '앞으로 모든 혼성 게임에서 최종 결과를 나만 전부 볼 수 있어요. 광고도 사라져요.',
   // 결제 전 주의 문구 (GOLD MASK·이번 판 전부 보기 공통). 줄바꿈은 단어 중간에서 끊기지 않게 직접 넣었어요.
-  secretTitle: '본 건 나만 알고 있기',
+  secretTitle: '결과는 나만 알고 있기',
   secretBody: '본 결과는 아무에게도 말하지 말아 주세요.',
-  secretLimit: '남자나 여자가 1명뿐인 방에선\n익명 보호를 위해 작동하지 않아요.',
   // 게임 중 알림 (화면 위에 5초 동안)
   noticeNowHost: '👑 방장이 자리를 비워서\n이제 내가 방장이에요',
   noticeBackToLobby: '인원이 3명보다 적어져서\n대기실로 돌아왔어요',
@@ -72,7 +77,7 @@ export const COPY = {
   tapToTurnOn: '눌러서 켜기',
   // 켜고 끌 때 뜨는 확인창
   confirmOffTitle: 'GOLD MASK를 끌까요?',
-  confirmOffBody: '끄면 나도 “예”에 남녀가 섞였는지\n볼 수 없어요. 언제든 다시 켤 수 있어요.', // \n 은 줄바꿈
+  confirmOffBody: '언제든 다시 켤 수 있어요.',
   confirmOffYes: '끄기',
   confirmOnTitle: 'GOLD MASK를 켤까요?',
   confirmOnBody: '켜면 혼성 게임 최종 결과에서 “예”에\n남녀가 섞였는지 나만 볼 수 있어요.',

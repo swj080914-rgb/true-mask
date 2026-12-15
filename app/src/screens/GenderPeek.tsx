@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
-import type { QuestionResult, RoomState } from '../protocol';
+import type { PastGame, QuestionResult } from '../protocol';
 import { C } from '../ui';
 import { COPY } from '../copy';
 import { PurchaseSheet } from './PurchaseSheet';
@@ -43,7 +43,7 @@ export function GenderLine({ result, onPeek, testID }: { result: QuestionResult;
 }
 
 /** 선택창 + 보상형 광고를 묶은 것. open(질문 번호) 또는 open(-1: 전부 보기) 으로 연다. */
-export function usePeekFlow(game: Game, state: RoomState): { open: (idx: number) => void; ui: ReactNode } {
+export function usePeekFlow(game: Game, state: Pick<PastGame, 'purchase'>): { open: (idx: number) => void; ui: ReactNode } {
   const [sheet, setSheet] = useState<number | null>(null);
   const [adFor, setAdFor] = useState<number | null>(null);
   const ui = (

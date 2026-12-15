@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
-import type { RoomState } from '../protocol';
+import type { PastGame } from '../protocol';
 import { Button, C } from '../ui';
 import { ADS_AVAILABLE, PURCHASES_AVAILABLE } from '../purchases';
 import { COPY, PRICE } from '../copy';
@@ -17,7 +17,7 @@ import { MaskIcon } from '../Mascot';
  */
 export function PurchaseSheet({ game, state, questionIdx, onClose, onWatchAd }: {
   game: Game;
-  state: RoomState;
+  state: Pick<PastGame, 'purchase'>;
   /** 누른 질문 번호. "전부 보기"로 열었으면 -1, 닫혀 있으면 null */
   questionIdx: number | null;
   onClose: () => void;

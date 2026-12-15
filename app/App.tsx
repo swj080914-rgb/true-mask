@@ -9,7 +9,7 @@ import { C, StarField } from './src/ui';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LobbyScreen } from './src/screens/LobbyScreen';
 import { GameScreen } from './src/screens/GameScreen';
-import { FinishedScreen } from './src/screens/FinishedScreen';
+import { FinishedScreen, PastScreen } from './src/screens/FinishedScreen';
 import { Intro } from './src/Intro';
 import { BannerAd } from './src/BannerAd';
 import { ADS_AVAILABLE } from './src/purchases';
@@ -59,6 +59,7 @@ export default function App() {
   // 화면은 서버가 보내주는 방 상태(phase)를 그대로 따라간다
   let screen;
   if (!ready) screen = null;
+  else if (!state && game.pastOpen && game.past) screen = <PastScreen game={game} past={game.past} />;
   else if (!state) screen = <HomeScreen game={game} />;
   else if (state.phase === 'lobby') screen = <LobbyScreen game={game} state={state} isHost={isHost} />;
   else if (state.phase === 'finished') screen = <FinishedScreen game={game} state={state} isHost={isHost} />;

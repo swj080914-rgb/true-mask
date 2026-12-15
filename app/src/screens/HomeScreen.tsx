@@ -165,6 +165,9 @@ export function HomeScreen({ game }: { game: Game }) {
         loading={game.busy}
       />
       {!game.connected && <Text style={s.offline}>서버에 연결하는 중…</Text>}
+      {game.past && (
+        <Button testID="open-past" title={COPY.pastButton} kind="secondary" onPress={game.openPast} />
+      )}
       <LifetimeCard game={game} />
     </View>
   );

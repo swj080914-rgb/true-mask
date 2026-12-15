@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
-import type { Gender, Mode, RoomState } from './protocol';
+import type { Gender, Mode, PastGame, RoomState } from './protocol';
 import * as purchases from './purchases';
 
 /** 접속 중 표시를 유지하고 상태를 맞추기 위해 이 간격으로 서버에 신호를 보낸다 */
@@ -10,8 +10,13 @@ const HEARTBEAT_MS = 8000;
 /** 앱이 꺼졌다 켜져도 원래 방으로 돌아가기 위해 폰에 저장해 두는 키 */
 const SESSION_KEY = 'truemask.session';
 
+/** 마지막으로 끝난 게임의 내 자리 (방을 나가도 홈에서 결과를 다시 보고 결제하기 위해) */
+const LAST_GAME_KEY = 'truemask.lastGame';
+
 const saveSession = (s: Session | null) =>
   (s ? AsyncStorage.setItem(SESSION_KEY, JSON.stringify(s)) : AsyncStorage.removeItem(SESSION_KEY)).catch(() => {});
+const saveLastGame = (t: Ticket | null) =>
+  (t ? AsyncStorage.setItem(LAST_GAME_KEY, JSON.stringify(t)) : AsyncStorage.removeItem(LAST_GAME_KEY)).catch(() => {});
 
 export interface Game {
   /** 앱을 켤 때 저장된 방으로 복귀를 시도하는 중 */
@@ -32,19 +37,31 @@ export interface Game {
   lifetimeOn: boolean;
   /** GOLD MASK 켜기 / 끄기 (가진 사람만) */
   setLifetimeOn: (on: boolean) => void;
+  /** 마지막으로 끝난 게임의 내 결과 (24시간 동안). 없으면 null */
+  past: PastGame | null;
+  /** 지난 게임 결과 화면을 띄웠는지 (홈에서, 또는 최종 결과에서 방을 나간 뒤) */
+  pastOpen: boolean;
+  openPast: () => void;
+  closePast: () => void;
   /** 1회권 구매 → 나만 이번 판 전부 보기 */
   buyOneGame: () => Promise<boolean>;
   /** 평생권 구매 (홈·결과 화면) → 방에 있으면 바로 나에게 적용 */
   buyLifetime: () => Promise<boolean>;
   /** 구매 복원 → 평생권이 있으면 true */
   restoreLifetime: () => Promise<boolean>;
-  /** 보상형 광고를 끝까지 본 뒤, 질문 하나를 나만 보기 */
+  /** 보상형 광고를 끝까지 본 뒤, 질문 하나를 나만 보기 (마지막으로 끝난 게임) */
   peek: (idx: number, adToken: string) => Promise<boolean>;
   start: () => void;
   vote: (yes: boolean) => Promise<boolean>;
   forceReveal: () => void;
   next: () => void;
   restart: () => void;
+}
+
+/** 끝난 게임의 내 자리. secret 은 그 방에서 쓰던 토큰과 같다 */
+interface Ticket {
+  ticketId: string;
+  secret: string;
 }
 
 interface Session {
@@ -70,6 +87,9 @@ export function useGame(): Game {
   const lifetimeRef = useRef(false);
   const ownedRef = useRef(false);
   const onRef = useRef(true);
+  const [past, setPast] = useState<PastGame | null>(null);
+  const [pastOpen, setPastOpen] = useState(false);
+  const ticketRef = useRef<Ticket | null>(null);
 
   useEffect(() => {
     void Promise.all([purchases.hasLifetime(), purchases.isLifetimeOn()]).then(([owned, on]) => {
@@ -79,6 +99,7 @@ export function useGame(): Game {
       setLifetime(owned);
       setLifetimeOnState(on);
       if (owned && on) void claimLifetime();
+      if (owned) void syncTicketLifetime();
     });
   }, []);
 
@@ -159,6 +180,64 @@ export function useGame(): Game {
     const r = await rpc<RoomState>('tm_claim_lifetime', { ...a, p_receipt: purchases.LIFETIME_RECEIPT }, { silent: true });
     if (r.ok) applyState(r.data);
   };
+
+  /** 지난 게임 결과 호출. 결과로 새 상태를 받아 반영한다 */
+  const ticketAct = async (fn: string, extra: Record<string, unknown> = {}, opts: { silent?: boolean } = {}) => {
+    const t = ticketRef.current;
+    if (!t) return false;
+    const r = await rpc<PastGame | null>(fn, { p_ticket: t.ticketId, p_secret: t.secret, ...extra }, opts);
+    if (!r.ok || ticketRef.current !== t) return false;
+    if (!r.data) {
+      // 24시간이 지나 지워졌다
+      ticketRef.current = null;
+      void saveLastGame(null);
+      setPast(null);
+      setPastOpen(false);
+      return false;
+    }
+    setPast(r.data);
+    // 방 안의 최종 결과 화면도 같은 결과를 보여주므로 맞춰 둔다
+    if (stateRef.current?.myTicket === t.ticketId) void sync();
+    return true;
+  };
+
+  /** GOLD MASK 상태(가졌고 켜 둠)를 지난 게임 자리에도 맞춘다 */
+  const syncTicketLifetime = async () => {
+    const t = ticketRef.current;
+    if (!t || !ownedRef.current) return;
+    const want = lifetimeRef.current;
+    const r = await rpc<PastGame | null>('tm_ticket_state', { p_ticket: t.ticketId, p_secret: t.secret }, { silent: true });
+    if (!r.ok || !r.data || ticketRef.current !== t) return;
+    setPast(r.data);
+    if (r.data.mode === 'mixed' && (r.data.myPass === 'lifetime') !== want) {
+      await ticketAct('tm_ticket_lifetime', { p_receipt: want ? purchases.LIFETIME_RECEIPT : null }, { silent: true });
+    }
+  };
+
+  const rememberTicket = (t: Ticket) => {
+    if (ticketRef.current?.ticketId === t.ticketId) return;
+    ticketRef.current = t;
+    void saveLastGame(t);
+    void ticketAct('tm_ticket_state', {}, { silent: true }).then((ok) => {
+      if (ok) void syncTicketLifetime();
+    });
+  };
+
+  // 앱을 켤 때: 마지막으로 끝난 게임이 있으면 결과를 받아 둔다 (24시간 지나면 지워짐)
+  useEffect(() => {
+    AsyncStorage.getItem(LAST_GAME_KEY)
+      .then((raw) => {
+        if (raw && !ticketRef.current) rememberTicket(JSON.parse(raw));
+      })
+      .catch(() => {});
+  }, []);
+
+  // 게임이 끝나면 내 자리를 기억해 둔다 (방을 나가도, "한 판 더"를 눌러도 홈에서 다시 볼 수 있게)
+  const myTicket = state?.phase === 'finished' ? state.myTicket : null;
+  useEffect(() => {
+    const s = sessionRef.current;
+    if (myTicket && s) rememberTicket({ ticketId: myTicket, secret: s.secret });
+  }, [myTicket]);
 
   // 앱을 켤 때: 저장된 방이 있으면 그 방으로 바로 복귀
   useEffect(() => {
@@ -254,18 +333,27 @@ export function useGame(): Game {
       enter(await rpc('tm_join_room', { p_code: p.code, p_nickname: p.nickname, p_gender: p.gender })),
     leave: () => {
       const a = auth();
+      // 최종 결과에서 나가면 홈 대신 내 결과 화면을 그대로 보여준다 (혼자 결제하거나 광고를 볼 수 있게)
+      const t = ticketRef.current;
+      if (stateRef.current?.phase === 'finished' && t && stateRef.current.myTicket === t.ticketId) setPastOpen(true);
       resetToHome();
       if (a) void rpc('tm_leave', a, { silent: true });
     },
     updateSettings: (p) =>
       void act('tm_update_settings', { p_mode: p.mode ?? null, p_question_count: p.questionCount ?? null }),
     lifetime,
+    past,
+    pastOpen,
+    openPast: () => past && setPastOpen(true),
+    closePast: () => setPastOpen(false),
     buyOneGame: async () => {
       // 결제창을 띄우기 직전에 최신 상태를 확인: 이미 열려 있거나 막혔으면 결제하지 않는다
-      await sync();
-      if (stateRef.current?.purchase !== 'open') return false;
+      const t = ticketRef.current;
+      if (!t) return false;
+      const r = await rpc<PastGame | null>('tm_ticket_state', { p_ticket: t.ticketId, p_secret: t.secret }, { silent: true });
+      if (!r.ok || r.data?.purchase !== 'open') return false;
       const receipt = await purchases.buyOneGame();
-      return receipt ? act('tm_unlock_premium', { p_receipt: receipt }) : false;
+      return receipt ? ticketAct('tm_ticket_unlock', { p_receipt: receipt }) : false;
     },
     lifetimeOn,
     setLifetimeOn: (on) => {
@@ -276,6 +364,7 @@ export function useGame(): Game {
       void purchases.saveLifetimeOn(on);
       if (on) void claimLifetime();
       else if (auth()) void act('tm_release_lifetime');
+      void syncTicketLifetime();
     },
     buyLifetime: async () => {
       if (!(await purchases.buyLifetime())) return false;
@@ -286,6 +375,7 @@ export function useGame(): Game {
       setLifetimeOnState(true);
       lifetimeRef.current = true;
       setLifetime(true);
+      void syncTicketLifetime();
       const a = auth();
       return a ? act('tm_claim_lifetime', { p_receipt: purchases.LIFETIME_RECEIPT }) : true;
     },
@@ -296,10 +386,11 @@ export function useGame(): Game {
         lifetimeRef.current = onRef.current;
         setLifetime(true);
         void claimLifetime();
+        void syncTicketLifetime();
       }
       return v;
     },
-    peek: (idx, adToken) => act('tm_peek', { p_idx: idx, p_ad: adToken }),
+    peek: (idx, adToken) => ticketAct('tm_ticket_peek', { p_idx: idx, p_ad: adToken }),
     start: () => void act('tm_start'),
     vote: (yes) => act('tm_vote', { p_yes: yes }),
     forceReveal: () => void act('tm_force_reveal'),

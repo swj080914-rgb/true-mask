@@ -109,7 +109,7 @@ describe('게임 진행', () => {
 
   it('없는 코드, 중복 닉네임은 입장 실패', async () => {
     const { code } = await room(['M']);
-    expect((await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' })).error).toMatch(/없어요/);
+    expect((await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' })).error).toMatch(/존재하지 않아요/);
     await expect(rpc('tm_join_room', { p_code: code, p_nickname: 'p0', p_gender: 'M' })).rejects.toThrow(/닉네임/);
   });
 
@@ -283,6 +283,103 @@ describe('게임 진행', () => {
     expect(s.purchase).toBe('open');
     expect(qs(s).some((h: any) => h.yesGenders)).toBe(false);
     expect(qs(await rpc('tm_sync', auth(players[1]))).some((h: any) => h.yesGenders)).toBe(false);
+  });
+
+  // ── 지난 게임 결과: 방을 나가거나 "한 판 더"를 눌러도 각자 결과를 다시 보고 결제할 수 있다 ──
+  const tk = (p: P, s: any) => ({ p_ticket: s.myTicket, p_secret: p.secret });
+
+  it('최종 결과에 내 자리 번호가 오고, 방을 나간 뒤에도 그 결과를 보고 광고·1회권으로 열 수 있다', async () => {
+    const { players } = await room(SIX);
+    await rpc('tm_start', auth(players[0]));
+    const s = await playAll(players, [BOTH, ONE, BOTH, ONE, BOTH]);
+    expect(s.myTicket).toBeTruthy();
+    const mine = await rpc('tm_sync', auth(players[2]));
+    await rpc('tm_leave', auth(players[2]));
+    let t = await rpc('tm_ticket_state', tk(players[2], mine));
+    expect(t.purchase).toBe('open');
+    expect(t.history).toEqual(mine.history);
+    t = await rpc('tm_ticket_peek', { ...tk(players[2], mine), p_idx: 0, p_ad: ad() });
+    expect(t.history[0].yesGenders).toBe('both');
+    expect(t.history[1].yesGenders).toBeUndefined();
+    t = await rpc('tm_ticket_unlock', { ...tk(players[2], mine), p_receipt: receipt() });
+    expect(t.myPass).toBe('oneGame');
+    expect(t.purchase).toBe('none');
+    expect(t.history[1].yesGenders).toBe('one');
+    // 남이 산 것은 다른 사람 화면에 아무 변화 없음
+    const other = await rpc('tm_sync', auth(players[0]));
+    expect(qs(other).some((h: any) => h.yesGenders)).toBe(false);
+  });
+
+  it('방장이 "한 판 더"를 눌러도 지난 판 결과와 연 질문은 남는다', async () => {
+    const { players } = await room(SIX);
+    await rpc('tm_start', auth(players[0]));
+    const fin = await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+    const mine = await rpc('tm_sync', auth(players[1]));
+    expect(fin.phase).toBe('finished');
+    await rpc('tm_peek', { ...auth(players[1]), p_idx: 0, p_ad: ad() });
+    const lobby = await rpc('tm_restart', auth(players[0]));
+    expect(lobby.myTicket).toBeNull();
+    const t = await rpc('tm_ticket_state', tk(players[1], mine));
+    expect(t.history[0].yesGenders).toBe('both');
+    expect(t.purchase).toBe('open');
+    // 다음 판에서는 새 자리가 생기고 지난 판에서 연 질문은 이어지지 않는다
+    await rpc('tm_start', auth(players[0]));
+    const next = await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+    const mine2 = await rpc('tm_sync', auth(players[1]));
+    expect(mine2.myTicket).not.toBe(mine.myTicket);
+    expect(qs(mine2).some((h: any) => h.yesGenders)).toBe(false);
+    expect(next.phase).toBe('finished');
+  });
+
+  it('게임이 끝난 뒤 친구들이 나가서 한 성별이 1명이 되어도 결제는 막히지 않는다', async () => {
+    const { players } = await room(SIX); // 남 0,2,4 / 여 1,3,5
+    await rpc('tm_start', auth(players[0]));
+    await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+    await rpc('tm_leave', auth(players[3]));
+    await rpc('tm_leave', auth(players[5])); // 방에 여자 1명만 남음
+    const s = await rpc('tm_sync', auth(players[1]));
+    expect(s.purchase).toBe('open');
+    const t = await rpc('tm_unlock_premium', { ...auth(players[1]), p_receipt: receipt() });
+    expect(t.myPass).toBe('oneGame');
+  });
+
+  it('지난 게임 결과는 내 토큰으로만 볼 수 있고, 남의 자리로는 결제할 수 없다', async () => {
+    const { players } = await room(SIX);
+    await rpc('tm_start', auth(players[0]));
+    await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+    const mine = await rpc('tm_sync', auth(players[0]));
+    expect(await rpc('tm_ticket_state', { p_ticket: mine.myTicket, p_secret: players[1].secret })).toBeNull();
+    await expect(rpc('tm_ticket_unlock', { p_ticket: mine.myTicket, p_secret: players[1].secret, p_receipt: receipt() }))
+      .rejects.toThrow(/24시간/);
+    for (const t of ['games', 'game_results', 'tickets', 'ticket_peeks']) {
+      await expect(asAnon(`select * from truemask.${t}`)).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it('GOLD MASK: 방을 나간 뒤 지난 게임에서도 켜고 끌 수 있다', async () => {
+    const { players } = await room(SIX);
+    await rpc('tm_start', auth(players[0]));
+    await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+    const mine = await rpc('tm_sync', auth(players[4]));
+    await rpc('tm_leave', auth(players[4]));
+    await expect(rpc('tm_ticket_lifetime', { ...tk(players[4], mine), p_receipt: 'fake' })).rejects.toThrow(/평생권/);
+    let t = await rpc('tm_ticket_lifetime', { ...tk(players[4], mine), p_receipt: 'mock-lifetime' });
+    expect(t.myPass).toBe('lifetime');
+    expect(qs(t).every((h: any) => h.yesGenders)).toBe(true);
+    t = await rpc('tm_ticket_lifetime', { ...tk(players[4], mine), p_receipt: null });
+    expect(t.myPass).toBeNull();
+    expect(t.purchase).toBe('open');
+  });
+
+  it('지난 게임 기록은 24시간 뒤 지워진다', async () => {
+    const { players } = await room(SIX);
+    await rpc('tm_start', auth(players[0]));
+    await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+    const mine = await rpc('tm_sync', auth(players[0]));
+    await db.query(`update truemask.games g set created_at = now() - interval '25 hours'
+                    from truemask.tickets t where t.game_id = g.id and t.id = $1`, [mine.myTicket]);
+    await room(['M']); // 방을 만들 때 정리가 돈다
+    expect(await rpc('tm_ticket_state', tk(players[0], mine))).toBeNull();
   });
 
   it('GOLD MASK: 가진 사람 본인에게만 최종 결과가 전부 보이고, 다른 사람은 알 수 없다', async () => {
@@ -630,7 +727,7 @@ describe('남용 방지 / 정리', () => {
     const ip = `192.0.2.${Math.floor(Math.random() * 250)}`;
     for (let i = 0; i < 100; i++) {
       const r = await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' }, ip);
-      expect(r.error).toMatch(/없어요/);
+      expect(r.error).toMatch(/존재하지 않아요/);
     }
     await expect(rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' }, ip)).rejects.toThrow(/너무 많아요/);
   });
