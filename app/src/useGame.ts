@@ -39,7 +39,7 @@ export interface Game {
   setLifetimeOn: (on: boolean) => void;
   /** 마지막으로 끝난 게임의 내 결과 (24시간 동안). 없으면 null */
   past: PastGame | null;
-  /** 지난 게임 결과 화면을 띄웠는지 (홈·대기실에서, 또는 최종 결과에서 방을 나간 뒤) */
+  /** 지난 게임 결과 화면을 띄웠는지 (홈에서, 또는 최종 결과에서 방을 나간 뒤) */
   pastOpen: boolean;
   openPast: () => void;
   closePast: () => void;

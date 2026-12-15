@@ -51,13 +51,6 @@ export default function App() {
     }
   }, [state, game.playerId]);
 
-  // 대기실에서 지난 게임 결과를 보는 중에 방장이 게임을 시작하면 투표 화면으로 돌아간다
-  const { pastOpen, closePast } = game;
-  const playing = !!state && (state.phase === 'voting' || state.phase === 'reveal');
-  useEffect(() => {
-    if (playing && pastOpen) closePast();
-  }, [playing, pastOpen, closePast]);
-
   // 준비되면 정지된 로딩 화면을 내리고, 그 자리에서 Intro 가 이어서 윙크한다
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
@@ -66,7 +59,7 @@ export default function App() {
   // 화면은 서버가 보내주는 방 상태(phase)를 그대로 따라간다
   let screen;
   if (!ready) screen = null;
-  else if (game.pastOpen && game.past && !playing) screen = <PastScreen game={game} past={game.past} inRoom={!!state} />;
+  else if (!state && game.pastOpen && game.past) screen = <PastScreen game={game} past={game.past} />;
   else if (!state) screen = <HomeScreen game={game} />;
   else if (state.phase === 'lobby') screen = <LobbyScreen game={game} state={state} isHost={isHost} />;
   else if (state.phase === 'finished') screen = <FinishedScreen game={game} state={state} isHost={isHost} />;

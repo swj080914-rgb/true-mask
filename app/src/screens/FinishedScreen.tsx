@@ -28,16 +28,16 @@ export function FinishedScreen({ game, state, isHost }: { game: Game; state: Roo
 }
 
 /**
- * 지난 게임 결과: 최종 결과에서 방을 나갔을 때, 또는 홈·대기실에서 "지난 게임 결과 보기"를 눌렀을 때.
+ * 지난 게임 결과 (바로 이전 게임 하나): 최종 결과에서 방을 나갔을 때, 또는 홈에서 "지난 게임 결과 보기"를 눌렀을 때.
  * 친구들과 게임이 끝난 뒤에도 혼자 광고를 보거나 결제해서 열어볼 수 있다 (24시간 동안).
  */
-export function PastScreen({ game, past, inRoom }: { game: Game; past: PastGame; inRoom: boolean }) {
+export function PastScreen({ game, past }: { game: Game; past: PastGame }) {
   return (
     <View style={s.wrap}>
       <Header sub={COPY.pastTitle} />
       <Text testID="past-note" style={s.sub}>{COPY.pastNote}</Text>
       <ResultsBody game={game} results={past} />
-      <Button testID="close-past" title={inRoom ? COPY.pastBack : COPY.pastHome} kind="secondary" onPress={game.closePast} />
+      <Button testID="close-past" title={COPY.pastHome} kind="secondary" onPress={game.closePast} />
     </View>
   );
 }
