@@ -109,7 +109,7 @@ describe('게임 진행', () => {
 
   it('없는 코드, 중복 닉네임은 입장 실패', async () => {
     const { code } = await room(['M']);
-    expect((await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' })).error).toMatch(/없어요/);
+    expect((await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' })).error).toMatch(/존재하지 않아요/);
     await expect(rpc('tm_join_room', { p_code: code, p_nickname: 'p0', p_gender: 'M' })).rejects.toThrow(/닉네임/);
   });
 
@@ -630,7 +630,7 @@ describe('남용 방지 / 정리', () => {
     const ip = `192.0.2.${Math.floor(Math.random() * 250)}`;
     for (let i = 0; i < 100; i++) {
       const r = await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' }, ip);
-      expect(r.error).toMatch(/없어요/);
+      expect(r.error).toMatch(/존재하지 않아요/);
     }
     await expect(rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' }, ip)).rejects.toThrow(/너무 많아요/);
   });

@@ -641,14 +641,14 @@ begin
   select * into r from rooms where code = upper(btrim(coalesce(p_code, ''))) for update;
   if not found then
     -- 예외로 끝내면 위의 시도 기록까지 취소되므로, 결과로 에러를 돌려준다 (코드 무작위 대입 방지)
-    return jsonb_build_object('error', '그런 방 코드는 없어요.');
+    return jsonb_build_object('error', '해당 코드는 존재하지 않아요.');
   end if;
   if nick is null then perform fail('닉네임을 1~12자로 입력해 주세요.'); end if;
   if p_gender is null or p_gender not in ('M', 'F') then perform fail('성별을 선택해 주세요.'); end if;
 
   perform cleanup(r.id);
   select * into r from rooms where id = r.id;
-  if not found then perform fail('그런 방 코드는 없어요.'); end if;
+  if not found then perform fail('해당 코드는 존재하지 않아요.'); end if;
   if r.phase <> 'lobby' then perform fail('이미 게임이 시작된 방이에요.'); end if;
   if (select count(*) from players where room_id = r.id) >= 12 then
     perform fail('방이 꽉 찼어요. (최대 12명)');
