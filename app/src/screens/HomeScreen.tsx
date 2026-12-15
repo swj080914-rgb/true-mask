@@ -4,9 +4,9 @@ import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type Gender } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, Label, ModeGuide, Segmented } from '../ui';
 import { Mascot } from '../Mascot';
-import { COPY } from '../copy';
+import { COPY, PRICE } from '../copy';
 import { PURCHASES_AVAILABLE } from '../purchases';
-import { GoldMask, GoldMaskHint, useGoldMaskToggle, SecretNotice } from '../GoldMask';
+import { GoldMask, GoldMaskHint, GoldMaskIcon, useGoldMaskToggle } from '../GoldMask';
 
 const LOCK_IMG = require('../../assets/lock.png');
 
@@ -172,15 +172,18 @@ export function HomeScreen({ game }: { game: Game }) {
 
 /**
  * 홈 아래쪽 GOLD MASK 버튼: 없으면 회색, 사면 금색.
- * 회색일 때 누르면 아래에서 구매창이 올라온다 (설명 한 줄 + 사기 + 구매 복원).
+ * 회색일 때 누르면 아래에서 구매창이 올라온다 (그림 · 가격 · 혜택 목록 · 결제 버튼 · 안내 한 줄).
+ * 구매 복원은 구매창이 아니라 GOLD MASK 아래 작은 글씨로 둔다.
+ * (앱을 켤 때 이미 산 기록을 확인하므로, 복원은 그걸로 못 찾았을 때만 쓰는 예비 버튼)
  */
 function LifetimeCard({ game }: { game: Game }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const toggle = useGoldMaskToggle(game);
-  const close = () => {
-    setOpen(false);
+  const close = () => setOpen(false);
+  const restore = () => {
     setNote(null);
+    void game.restoreLifetime().then((ok) => !ok && setNote(COPY.homeRestoreNone));
   };
   return (
     <View style={{ marginTop: 16 }}>
@@ -191,15 +194,39 @@ function LifetimeCard({ game }: { game: Game }) {
         onPress={game.lifetime ? toggle.ask : () => setOpen(true)}
       />
       {game.lifetime && <GoldMaskHint on={game.lifetimeOn} />}
+      {!game.lifetime && PURCHASES_AVAILABLE && (
+        <Pressable testID="restore" accessibilityRole="button" onPress={restore} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <Text style={s.restore}>{COPY.homeRestore}</Text>
+        </Pressable>
+      )}
+      {note && !game.lifetime && <Text style={s.lifeNote}>{note}</Text>}
       {toggle.ui}
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
         <Pressable style={s.backdrop} onPress={close}>
           <Pressable style={s.sheet} onPress={() => {}}>
-            <GoldMask on size="sm" />
-            <Text style={s.lifeBody}>{COPY.homeLifetimeBody}</Text>
+            <View style={s.grip} />
+            <View style={{ alignItems: 'center' }}>
+              <GoldMaskIcon width={64} />
+              <Text style={s.payName}>GOLD MASK</Text>
+              <Text testID="home-price" style={s.payPrice}>{PRICE.lifetime}</Text>
+            </View>
+            <View style={s.benefits}>
+              <View style={s.benefitRow}>
+                <Text style={s.check}>✓</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.benefitMain}>{COPY.homeBenefitMain}</Text>
+                  <Text style={s.benefitSub}>{COPY.homeBenefitMainSub}</Text>
+                </View>
+              </View>
+              {COPY.homeBenefits.map((b) => (
+                <View key={b} style={s.benefitRow}>
+                  <Text style={s.check}>✓</Text>
+                  <Text style={s.benefit}>{b}</Text>
+                </View>
+              ))}
+            </View>
             {PURCHASES_AVAILABLE ? (
               <>
-                <SecretNotice />
                 <Button
                   testID="home-buy-lifetime"
                   kind="gold"
@@ -207,13 +234,7 @@ function LifetimeCard({ game }: { game: Game }) {
                   onPress={() => void game.buyLifetime().then((ok) => ok && close())}
                   style={{ marginTop: 16 }}
                 />
-                <Button
-                  testID="restore"
-                  kind="ghost"
-                  title={COPY.homeRestore}
-                  onPress={() => void game.restoreLifetime().then((ok) => (ok ? close() : setNote(COPY.homeRestoreNone)))}
-                />
-                {note && <Text style={s.lifeNote}>{note}</Text>}
+                <LockHint style={{ justifyContent: 'center', marginTop: 12 }}>{COPY.homeLimit}</LockHint>
               </>
             ) : (
               <Text style={s.lifeNote}>{COPY.homeAppOnly}</Text>
@@ -252,7 +273,16 @@ const s = StyleSheet.create({
   lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   lockIcon: { width: 14, height: 14 * (88 / 76) }, // lock.png 가로 76 / 세로 88
   offline: { color: C.sub, textAlign: 'center' },
-  lifeBody: { color: C.text, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14 },
+  restore: { color: C.sub, fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 8, textDecorationLine: 'underline' },
+  grip: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.cardBorder, marginBottom: 14 },
+  payName: { color: C.gold, fontSize: 15, fontWeight: '900', letterSpacing: 2, marginTop: 6 },
+  payPrice: { color: C.gold, fontSize: 48, fontWeight: '900', marginTop: 4 },
+  benefits: { backgroundColor: C.inset, borderRadius: 16, padding: 16, gap: 10, marginTop: 14 },
+  benefitRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  check: { color: C.yes, fontSize: 15, fontWeight: '900', lineHeight: 21 },
+  benefitMain: { color: C.text, fontSize: 15, fontWeight: '900', lineHeight: 21 },
+  benefitSub: { color: C.sub, fontSize: 12, marginTop: 2 },
+  benefit: { color: C.text, fontSize: 14, fontWeight: '700', lineHeight: 21 },
   lifeNote: { color: C.sub, fontSize: 13, textAlign: 'center', marginTop: 6 },
   backdrop: { flex: 1, backgroundColor: 'rgba(5,3,12,0.7)', justifyContent: 'flex-end' },
   sheet: {

@@ -1,5 +1,5 @@
 /**
- * "예"에 남녀가 섞였는지 보기 · 1회권 · 평생권 · 광고 관련 문구를 전부 여기 모아 뒀어요.
+ * "예"에 남자와 여자가 모두 있는지 보기 · 1회권 · 평생권 · 광고 관련 문구를 전부 여기 모아 뒀어요.
  * 따옴표 안의 글자만 바꾸면 앱에 그대로 반영돼요.
  * (가격은 아래 PRICE 두 줄만 바꾸면 되고, 실제 스토어 가격도 같이 맞춰 주세요)
  */
@@ -16,10 +16,10 @@ export const COPY = {
   maskedYes: '이 중 누군가는…\n거짓말을 했습니다',
   maskedNo: '오늘 모두\n솔직했습니다',
 
-  // ── 최종 결과의 질문마다: 남녀 섞임 (게임 중에는 안 나와요) ─────
-  locked: '“예”에 남녀 둘 다 있을까?',
+  // ── 최종 결과의 질문마다: “예”에 남자와 여자가 모두 있는지 (게임 중에는 안 나와요) ─────
+  locked: '“예”에 남자와 여자가 모두 있을까?',
   lockedTap: '눌러서 나만 보기',
-  both: '“예”에 남녀 둘 다 있어요',
+  both: '“예”에 남자와 여자가 모두 있어요',
   one: '“예”는 한쪽 성별뿐이에요',
   hidden: '익명 보호로 이 질문은 볼 수 없어요',
   blocked: '남자나 여자가 한 명뿐이라 이번 판은 못 열어요',
@@ -30,7 +30,7 @@ export const COPY = {
   finishedAllButton: `이번 판 전부 보기 · ${PRICE.oneGame}`, // 앞에 흰 가면 그림이 붙어요
 
   // ── 질문을 눌렀을 때 아래에서 올라오는 선택창 ─────────────────
-  sheetTitle: '“예”에 남녀 둘 다 있을까?',
+  sheetTitle: '“예”에 남자와 여자가 모두 있을까?',
   sheetAd: '광고 보고 이 질문만 보기', // 앞에 AD TV 그림이 붙어요 (assets/ad-tv.png)
   sheetOneGame: `이번 판 전부 보기 · ${PRICE.oneGame}`,
   sheetLifetime: `GOLD MASK · ${PRICE.lifetime}`, // 앞에 금색 GOLD MASK 그림이 붙어요
@@ -41,9 +41,9 @@ export const COPY = {
   // ── 결제 확인 화면 (지금은 테스트 결제. 실제로는 앱스토어/플레이스토어 결제창이 떠요) ──
   payTag: '테스트 결제',
   payOneGameName: '이번 판 전부 보기',
-  payOneGameDesc: '이번 판 모든 질문의 “예”에 남녀가 섞였는지 나만 볼 수 있어요.',
+  payOneGameDesc: '이번 판 모든 질문에서 “예”에 남자와 여자가 모두 있는지 나만 볼 수 있어요.',
   payLifetimeName: 'GOLD MASK',
-  payLifetimeDesc: '앞으로 모든 혼성 게임에서 최종 결과를 나만 전부 볼 수 있어요. 광고도 사라져요.',
+  payLifetimeDesc: '앞으로 모든 혼성 게임에서 “예”에 남자와 여자가 모두 있는지 나만 볼 수 있어요. 광고도 사라져요.',
   // 결제 전 주의 문구 (GOLD MASK·이번 판 전부 보기 공통). 줄바꿈은 단어 중간에서 끊기지 않게 직접 넣었어요.
   secretTitle: '본 건 나만 알고 있기',
   secretBody: '본 결과는 아무에게도 말하지 말아 주세요.',
@@ -72,16 +72,21 @@ export const COPY = {
   tapToTurnOn: '눌러서 켜기',
   // 켜고 끌 때 뜨는 확인창
   confirmOffTitle: 'GOLD MASK를 끌까요?',
-  confirmOffBody: '끄면 나도 “예”에 남녀가 섞였는지\n볼 수 없어요. 언제든 다시 켤 수 있어요.', // \n 은 줄바꿈
+  confirmOffBody: '끄면 나도 “예”에 남자와 여자가 모두 있는지\n볼 수 없어요. 언제든 다시 켤 수 있어요.', // \n 은 줄바꿈
   confirmOffYes: '끄기',
   confirmOnTitle: 'GOLD MASK를 켤까요?',
-  confirmOnBody: '켜면 혼성 게임 최종 결과에서 “예”에\n남녀가 섞였는지 나만 볼 수 있어요.',
+  confirmOnBody: '켜면 혼성 게임 최종 결과에서 “예”에\n남자와 여자가 모두 있는지 나만 볼 수 있어요.',
   confirmOnYes: '켜기',
   confirmCancel: '취소',
 
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
-  homeLifetimeBody: '남녀 섞임 언제나 보기 (나만) + 광고 제거',
-  homeLifetimeBuy: `GOLD MASK 받기 · ${PRICE.lifetime}`,
+  // 구매창: GOLD MASK 그림 · 가격 · 아래 혜택 목록 · 결제 버튼 · 안내 한 줄
+  homeBenefitMain: '“예”에 남자와 여자가\n모두 있는지 확인',
+  homeBenefitMainSub: '나만 볼 수 있어요',
+  homeBenefits: ['모든 혼성 게임에 자동 적용', '광고 제거'],
+  homeLifetimeBuy: 'GOLD MASK 결제',
+  homeLimit: '남자나 여자가 1명뿐인 방에선 작동하지 않아요',
+  // 홈 맨 아래 작은 글씨 (앱을 다시 깔았을 때 스토어 계정에서 GOLD MASK를 되찾기)
   homeRestore: '구매 복원',
   homeRestoreNone: '복원할 구매가 없어요.',
   homeAppOnly: 'GOLD MASK는 트루 마스크 앱에서 받을 수 있어요.',
