@@ -102,9 +102,12 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
               <Button testID="vote-no" kind="no" title="아니오" onPress={() => vote(false)} style={s.voteBtn} textStyle={s.voteText} />
             </View>
           )}
-          <Text testID="vote-progress" style={[s.center, allVoted && s.allDone]}>
-            {allVoted ? `${votedCount}명 모두 투표했어요 · 결과 공개!` : `${votedCount} / ${voterCount}명 투표 완료`}
-          </Text>
+          {/* 모두 투표하면 위 카드의 "모두 투표 완료!"만 남기고 이 줄은 숨긴다 */}
+          {!allVoted && (
+            <Text testID="vote-progress" style={s.center}>
+              {votedCount} / {voterCount}명 투표 완료
+            </Text>
+          )}
           <View style={s.chips}>
             {seats.map((done, i) => (
               <Seat key={i} done={done} />
@@ -202,7 +205,6 @@ const s = StyleSheet.create({
   lock: { color: C.sub, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   sub: { color: C.sub, fontSize: 14, textAlign: 'center', marginTop: 6 },
   center: { color: C.sub, textAlign: 'center', fontWeight: '600' },
-  allDone: { color: C.gold, fontWeight: '900', fontSize: 16 },
   moving: { color: C.gold, textAlign: 'center', fontWeight: '800', minHeight: 56, lineHeight: 56 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   chip: { alignItems: 'center' },
