@@ -79,6 +79,17 @@ export const COPY = {
   confirmOnYes: '켜기',
   confirmCancel: '취소',
 
+  // ── 처음 켰을 때 나오는 게임 설명 (3장). \n 은 줄바꿈 ─────────────
+  guide: [
+    { title: '친구들과 한 방에', body: '방을 만들고 코드를 친구들에게 보내세요.\n3명 이상 모이면 시작할 수 있어요.' },
+    { title: '“예” 또는 “아니오”', body: '질문마다 몰래 답해요.\n결과엔 몇 명이 “예”라고 했는지만 나와요.' },
+    { title: '누가 눌렀는지는\n아무도 몰라요', body: '투표엔 이름이 붙지 않고,\n결과가 나오면 바로 지워져요.\n성별도 다른 사람에게 보이지 않아요.' },
+  ],
+  guideNext: '다음',
+  guideStart: '시작하기',
+  guideSkip: '건너뛰기',
+  guideReopen: '게임 방법',
+
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
   homeLifetimeBody: '남녀 섞임 언제나 보기 (나만) + 광고 제거',
   homeLifetimeBuy: `GOLD MASK 받기 · ${PRICE.lifetime}`,

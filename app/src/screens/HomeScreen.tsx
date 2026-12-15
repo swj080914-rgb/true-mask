@@ -72,7 +72,7 @@ function Teaser() {
   );
 }
 
-export function HomeScreen({ game }: { game: Game }) {
+export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: () => void }) {
   const [tab, setTab] = useState<'create' | 'join'>('create');
   const [nickname, setNickname] = useState('');
   const [gender, setGender] = useState<Gender | null>(null);
@@ -166,6 +166,7 @@ export function HomeScreen({ game }: { game: Game }) {
       />
       {!game.connected && <Text style={s.offline}>서버에 연결하는 중…</Text>}
       <LifetimeCard game={game} />
+      {onShowGuide && <Button testID="show-guide" kind="ghost" title={COPY.guideReopen} onPress={onShowGuide} />}
     </View>
   );
 }

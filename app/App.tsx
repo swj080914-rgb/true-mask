@@ -11,6 +11,7 @@ import { LobbyScreen } from './src/screens/LobbyScreen';
 import { GameScreen } from './src/screens/GameScreen';
 import { FinishedScreen } from './src/screens/FinishedScreen';
 import { Intro } from './src/Intro';
+import { Onboarding, shouldShowGuide } from './src/Onboarding';
 import { BannerAd } from './src/BannerAd';
 import { ADS_AVAILABLE } from './src/purchases';
 import { COPY } from './src/copy';
@@ -32,7 +33,14 @@ export default function App() {
   const [fontsLoaded, fontError] = useFonts({ LilitaOne_400Regular });
   const { state } = game;
   const isHost = !!state && state.players.some((p) => p.id === game.playerId && p.isHost);
-  const ready = (fontsLoaded || !!fontError) && !game.restoring;
+  // 처음 켠 폰이면 게임 설명을 보여준다 (확인이 끝날 때까지 로딩 화면 유지)
+  const [guide, setGuide] = useState<boolean | null>(null);
+  useEffect(() => {
+    void shouldShowGuide().then(setGuide);
+  }, []);
+  const closeGuide = useCallback(() => setGuide(false), []);
+  const showGuide = useCallback(() => setGuide(true), []);
+  const ready = (fontsLoaded || !!fontError) && !game.restoring && guide !== null;
   const [introDone, setIntroDone] = useState(false);
   const finishIntro = useCallback(() => setIntroDone(true), []);
 
@@ -59,7 +67,7 @@ export default function App() {
   // 화면은 서버가 보내주는 방 상태(phase)를 그대로 따라간다
   let screen;
   if (!ready) screen = null;
-  else if (!state) screen = <HomeScreen game={game} />;
+  else if (!state) screen = <HomeScreen game={game} onShowGuide={showGuide} />;
   else if (state.phase === 'lobby') screen = <LobbyScreen game={game} state={state} isHost={isHost} />;
   else if (state.phase === 'finished') screen = <FinishedScreen game={game} state={state} isHost={isHost} />;
   else screen = <GameScreen game={game} state={state} isHost={isHost} />;
@@ -91,6 +99,8 @@ export default function App() {
           </Pressable>
         )}
       </SafeAreaView>
+      {/* 게임 설명: 홈에서만 (저장된 방으로 바로 돌아온 경우엔 건너뜀) */}
+      {ready && guide && !state && <Onboarding onDone={closeGuide} />}
       {/* 안전 영역 밖, 화면 전체 기준으로 가운데: 폰 로딩 화면과 같은 자리 */}
       {!introDone && <Intro ready={ready} onDone={finishIntro} />}
     </SafeAreaProvider>
