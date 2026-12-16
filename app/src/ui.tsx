@@ -182,7 +182,7 @@ export function ModeIcon({ mode, size = 40 }: { mode: Mode; size?: number }) {
 const MODE_GUIDE: { mode: Mode; when: string }[] = [
   { mode: 'male', when: '모두 남자면' },
   { mode: 'female', when: '모두 여자면' },
-  { mode: 'mixed', when: '섞여 있으면' },
+  { mode: 'mixed', when: '남녀 함께면' },
 ];
 
 /** 성별 구성에 따라 모드가 자동으로 정해진다는 안내 */

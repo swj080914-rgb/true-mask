@@ -6,19 +6,19 @@ import { MaskIcon, Mascot } from '../Mascot';
 import { COPY } from '../copy';
 import { Burst } from '../fx';
 
-const STEP_MS = 800; // 카운트다운 한 칸 (3 · 2 · 1)
+const DRUM_MS = 2000; // 두구두구 하는 시간
 const COUNT_MS = 1400; // 숫자 올라가는 시간
 
 /**
- * 결과를 바로 보여주지 않고 뜸을 들인다.
- * 1) 가면이 덜덜 떨면서 3 · 2 · 1
+ * 결과를 바로 보여주지 않고 뜸을 들인다 (게임 방법 2장 미리보기와 같은 연출).
+ * 1) 카드가 덜덜 떨리며 "두구두구…"
  * 2) 숫자가 0부터 올라가며 막대가 찬다
- * 3) 다 끝나면 onDone (그때 "다음 질문" 버튼과 남녀 인원이 나온다)
+ * 3) 다 끝나면 onDone (그때 "다음 질문" 버튼이 나온다)
  */
 export function Reveal({ result, onDone }: { result: QuestionResult; onDone: () => void }) {
-  const [step, setStep] = useState<3 | 2 | 1 | 0>(3);
-  const pop = useRef(new Animated.Value(0)).current;
+  const [drumming, setDrumming] = useState(true);
   const shake = useRef(new Animated.Value(0)).current;
+  const beat = useRef(new Animated.Value(0)).current;
   const done = useRef(onDone);
   done.current = onDone;
 
@@ -26,52 +26,54 @@ export function Reveal({ result, onDone }: { result: QuestionResult; onDone: () 
     let alive = true;
     AccessibilityInfo.isReduceMotionEnabled()
       .then((reduce) => {
-        if (alive && reduce) {
-          setStep(0);
-        }
+        if (alive && reduce) setDrumming(false);
       })
       .catch(() => {});
+    const t = setTimeout(() => alive && setDrumming(false), DRUM_MS);
     return () => {
       alive = false;
+      clearTimeout(t);
     };
   }, []);
 
-  // 가면 덜덜
+  // 카드 덜덜 + 글자 쿵쿵
   useEffect(() => {
-    if (step === 0) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shake, { toValue: 1, duration: 60, useNativeDriver: true }),
-        Animated.timing(shake, { toValue: -1, duration: 120, useNativeDriver: true }),
-        Animated.timing(shake, { toValue: 0, duration: 60, useNativeDriver: true }),
-      ]),
-    );
+    if (!drumming) return;
+    const loop = Animated.parallel([
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(shake, { toValue: 1, duration: 60, useNativeDriver: true }),
+          Animated.timing(shake, { toValue: -1, duration: 60, useNativeDriver: true }),
+        ]),
+      ),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(beat, { toValue: 1, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          Animated.timing(beat, { toValue: 0, duration: 180, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        ]),
+      ),
+    ]);
     loop.start();
-    return () => loop.stop();
-  }, [step === 0, shake]);
+    return () => {
+      loop.stop();
+      shake.setValue(0);
+    };
+  }, [drumming, shake, beat]);
 
-  // 3 → 2 → 1 → 0
-  useEffect(() => {
-    if (step === 0) return;
-    pop.setValue(0);
-    Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
-    const t = setTimeout(() => setStep((s) => (s - 1) as 3 | 2 | 1 | 0), STEP_MS);
-    return () => clearTimeout(t);
-  }, [step, pop]);
-
-  if (step > 0) {
-    const scale = pop.interpolate({ inputRange: [0, 1], outputRange: [1.8, 1] });
-    const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ['-6deg', '6deg'] });
+  if (drumming) {
+    const translateX = shake.interpolate({ inputRange: [-1, 1], outputRange: [-5, 5] });
+    const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ['-1.5deg', '1.5deg'] });
+    const scale = beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
     return (
-      <Card style={s.drum}>
-        <Animated.View style={{ transform: [{ rotate }] }}>
-          <Mascot width={110} expression="blink" animated={false} />
-        </Animated.View>
-        <Animated.Text testID="countdown" style={[s.count, { opacity: pop, transform: [{ scale }] }]}>
-          {step}
-        </Animated.Text>
-        <Text style={s.drumText}>{result.masked ? COPY.maskedDrum : '두구두구… 몇 명이 “예”라고 했을까?'}</Text>
-      </Card>
+      <Animated.View style={{ transform: [{ translateX }, { rotate }] }}>
+        <Card style={s.drum}>
+          <Mascot width={96} expression="blink" animated={false} />
+          <Animated.Text testID="drumroll" style={[s.drumBig, { transform: [{ scale }] }]}>
+            {COPY.guideDrum}
+          </Animated.Text>
+          <Text style={s.drumText}>{result.masked ? COPY.maskedDrumSub : '몇 명이 “예”라고 했을까?'}</Text>
+        </Card>
+      </Animated.View>
     );
   }
   if (result.masked) return <MaskedReveal result={result} onDone={() => done.current()} />;
@@ -171,7 +173,7 @@ function CountUp({ result, onDone }: { result: QuestionResult; onDone: () => voi
 
 const s = StyleSheet.create({
   drum: { alignItems: 'center', paddingVertical: 22, borderColor: C.gold },
-  count: { fontFamily: DISPLAY_FONT, color: C.gold, fontSize: 84, lineHeight: 92, marginTop: 4 },
+  drumBig: { color: C.gold, fontSize: 34, fontWeight: '900', lineHeight: 44, marginTop: 8 },
   drumText: { color: C.sub, fontSize: 15, fontWeight: '700', marginTop: 4 },
   big: { fontFamily: DISPLAY_FONT, fontSize: 88, lineHeight: 96 },
   unit: { color: C.text, fontSize: 28, fontWeight: '900' },

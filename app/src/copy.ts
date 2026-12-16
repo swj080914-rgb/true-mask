@@ -1,8 +1,10 @@
 /**
- * "예"에 남녀가 섞였는지 보기 · 1회권 · 평생권 · 광고 관련 문구를 전부 여기 모아 뒀어요.
+ * "예"에 남녀가 둘 다 있는지 보기 · 1회권 · 평생권 · 광고 관련 문구를 전부 여기 모아 뒀어요.
  * 따옴표 안의 글자만 바꾸면 앱에 그대로 반영돼요.
  * (가격은 아래 PRICE 두 줄만 바꾸면 되고, 실제 스토어 가격도 같이 맞춰 주세요)
  */
+
+import { MAX_PLAYERS, MIN_PLAYERS } from './protocol';
 
 export const PRICE = {
   oneGame: '₩2,200',
@@ -11,7 +13,7 @@ export const PRICE = {
 
 export const COPY = {
   // ── 마지막 질문 ("오늘 게임하면서 거짓말한 적이 있다"): 숫자 대신 이 문구가 나와요 ──
-  maskedDrum: '두구두구… 거짓말한 사람이 있을까?',
+  maskedDrumSub: '거짓말한 사람이 있을까?', // 큰 "두구두구…" 아래 작은 한 줄
   // 앞에 그림이 붙어요: "누군가는" 엔 두리번거리는 눈, "모두 솔직" 엔 웃는 가면. \n 은 줄바꿈
   maskedYes: '이 중 누군가는…\n거짓말을 했습니다',
   maskedNo: '오늘 모두\n솔직했습니다',
@@ -41,7 +43,7 @@ export const COPY = {
   // ── 결제 확인 화면 (지금은 테스트 결제. 실제로는 앱스토어/플레이스토어 결제창이 떠요) ──
   payTag: '테스트 결제',
   payOneGameName: '이번 판 전부 보기',
-  payOneGameDesc: '이번 판 모든 질문의 “예”에 남녀가 섞였는지 나만 볼 수 있어요.',
+  payOneGameDesc: '이번 판 모든 질문의 “예”에 남녀가 둘 다 있는지 나만 볼 수 있어요.',
   payLifetimeName: 'GOLD MASK',
   payLifetimeDesc: '앞으로 모든 혼성 게임에서 최종 결과를 나만 전부 볼 수 있어요. 광고도 사라져요.',
   // 결제 전 주의 문구 (GOLD MASK·이번 판 전부 보기 공통). 줄바꿈은 단어 중간에서 끊기지 않게 직접 넣었어요.
@@ -72,19 +74,19 @@ export const COPY = {
   tapToTurnOn: '눌러서 켜기',
   // 켜고 끌 때 뜨는 확인창
   confirmOffTitle: 'GOLD MASK를 끌까요?',
-  confirmOffBody: '끄면 나도 “예”에 남녀가 섞였는지\n볼 수 없어요. 언제든 다시 켤 수 있어요.', // \n 은 줄바꿈
+  confirmOffBody: '끄면 나도 “예”에 남녀가 둘 다 있는지\n볼 수 없어요. 언제든 다시 켤 수 있어요.', // \n 은 줄바꿈
   confirmOffYes: '끄기',
   confirmOnTitle: 'GOLD MASK를 켤까요?',
-  confirmOnBody: '켜면 혼성 게임 최종 결과에서 “예”에\n남녀가 섞였는지 나만 볼 수 있어요.',
+  confirmOnBody: '켜면 혼성 게임 최종 결과에서 “예”에\n남녀가 둘 다 있는지 나만 볼 수 있어요.',
   confirmOnYes: '켜기',
   confirmCancel: '취소',
 
   // ── 처음 켰을 때 나오는 게임 설명 (3장). \n 은 줄바꿈 ─────────────
   // hi: 제목에서 금색으로 강조할 부분
   guide: [
-    { title: '누가 눌렀는지\n아무도 몰라요', hi: '아무도 몰라요', body: '질문마다 몰래 “예” 또는 “아니오”를 눌러요.\n내 이름은 투표 어디에도 붙지 않아요.' },
+    { title: '누가 눌렀는지\n아무도 몰라요', hi: '아무도 몰라요', body: `친구 ${MIN_PLAYERS}~${MAX_PLAYERS}명이 한 방에 모여\n질문마다 몰래 “예” 또는 “아니오”를 눌러요.\n내 이름은 어디에도 붙지 않아요.` },
     { title: '“예”의 인원수만\n공개돼요', hi: '인원수', body: '결과엔 몇 명이 “예”라고 했는지만 나와요.\n누가 눌렀는지는 끝까지 비밀이에요.' },
-    { title: '“예”에 남녀가\n둘 다 있을까?', hi: '남녀', body: '혼성 게임 최종 결과에서 광고를 보거나\nGOLD MASK로 “예”에 남녀가 섞였는지\n나만 몰래 확인할 수 있어요.' },
+    { title: '“예”에 남녀가\n둘 다 있을까?', hi: '남녀', body: '게임이 끝나면 광고나 GOLD MASK로\n나만 몰래 볼 수 있어요.' },
   ],
   guideNote: '내가 봤는지는 아무도 몰라요', // 마지막 장 맨 아래 작은 금색 한 줄
   guideDrum: '두구두구…',
@@ -95,7 +97,7 @@ export const COPY = {
   guideReopen: '게임 방법',
 
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
-  homeLifetimeBody: '남녀 섞임 언제나 보기 (나만) + 광고 제거',
+  homeLifetimeBody: '남녀 둘 다 있는지 언제나 보기 (나만) + 광고 제거',
   homeLifetimeBuy: `GOLD MASK 받기 · ${PRICE.lifetime}`,
   homeRestore: '구매 복원',
   homeRestoreNone: '복원할 구매가 없어요.',
