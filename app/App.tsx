@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { Animated, Easing, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts, LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { useGame } from './src/useGame';
 import { C, StarField } from './src/ui';
-import { HomeScreen } from './src/screens/HomeScreen';
 import { LobbyScreen } from './src/screens/LobbyScreen';
 import { GameScreen } from './src/screens/GameScreen';
 import { FinishedScreen } from './src/screens/FinishedScreen';
 import { Intro } from './src/Intro';
 import { Onboarding, shouldShowGuide } from './src/Onboarding';
 import { BannerAd } from './src/BannerAd';
-import { LastGameTab } from './src/LastGameTab';
+import { HomePager } from './src/HomePager';
+import { Page } from './src/Page';
 import { ADS_AVAILABLE } from './src/purchases';
 import { COPY } from './src/copy';
 import type { RoomState } from './src/protocol';
@@ -61,53 +61,12 @@ export default function App() {
     }
   }, [state, game.playerId]);
 
-  // 직전 게임 결과: 홈을 오른쪽으로 밀면(또는 왼쪽 탭을 누르면) 왼쪽에서 들어오고, 왼쪽으로 밀면 홈으로 돌아간다
-  const { width } = useWindowDimensions();
-  const slide = useRef(new Animated.Value(0)).current;
-  const onHome = ready && !state && !game.viewingLast;
-  const onLast = ready && !state && game.viewingLast && !!game.lastGame;
-  const NATIVE = Platform.OS !== 'web';
-  const openLast = () => {
-    slide.setValue(-width);
-    game.openLast();
-    Animated.timing(slide, { toValue: 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
-  };
-  const closeLast = () => {
-    Animated.timing(slide, { toValue: -width, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: NATIVE }).start(() => {
-      game.closeLast();
-      slide.setValue(0);
-    });
-  };
-  // 화면이 바뀌면(홈 ↔ 직전 게임, 대기실 → 게임 …) 맨 위부터 보여준다
+  // 화면이 바뀌면(대기실 → 게임 …) 맨 위부터 보여준다
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const screenKey = `${onLast}-${state?.phase ?? 'home'}`;
+  const screenKey = state?.phase ?? 'home';
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [screenKey]);
-  const swipe = useRef({ canOpen: false, canClose: false, open: () => {}, close: () => {} });
-  swipe.current = { canOpen: onHome && !!game.lastGame && !guide, canClose: onLast, open: openLast, close: closeLast };
-  const pan = useRef(
-    PanResponder.create({
-      // 가로로 확실히 밀 때만 잡는다 (세로 스크롤·버튼 누르기는 그대로)
-      onMoveShouldSetPanResponderCapture: (_, g) => {
-        const sw = swipe.current;
-        const horizontal = Math.abs(g.dx) > 16 && Math.abs(g.dx) > Math.abs(g.dy) * 2;
-        return horizontal && ((sw.canOpen && g.dx > 0) || (sw.canClose && g.dx < 0));
-      },
-      onPanResponderMove: (_, g) => {
-        // 손가락을 조금 따라오게 해서 밀리는 느낌을 준다
-        if (swipe.current.canOpen) slide.setValue(Math.max(0, g.dx) * 0.25);
-        else if (swipe.current.canClose) slide.setValue(Math.min(0, g.dx));
-      },
-      onPanResponderRelease: (_, g) => {
-        const sw = swipe.current;
-        if (sw.canOpen && g.dx > 70) return sw.open();
-        if (sw.canClose && g.dx < -70) return sw.close();
-        Animated.spring(slide, { toValue: 0, useNativeDriver: NATIVE }).start();
-      },
-      onPanResponderTerminate: () => Animated.spring(slide, { toValue: 0, useNativeDriver: NATIVE }).start(),
-    }),
-  ).current;
 
   // 준비되면 정지된 로딩 화면을 내리고, 그 자리에서 Intro 가 이어서 윙크한다
   useEffect(() => {
@@ -117,17 +76,8 @@ export default function App() {
   // 화면은 서버가 보내주는 방 상태(phase)를 그대로 따라간다
   let screen;
   if (!ready) screen = null;
-  else if (!state && game.viewingLast && game.lastGame) {
-    // 직전 게임 결과: 같은 최종 결과 화면을 쓰되, 결제·광고는 보관본으로 보낸다
-    screen = (
-      <FinishedScreen
-        game={{ ...game, buyOneGame: game.lastBuyOneGame, peek: game.lastPeek }}
-        state={game.lastGame}
-        archived
-        onClose={closeLast}
-      />
-    );
-  } else if (!state) screen = <HomeScreen game={game} onShowGuide={showGuide} />;
+  // 홈은 직전 게임 결과와 옆으로 넘기는 두 장짜리 화면 (HomePager)
+  else if (!state) screen = <HomePager game={game} guideOpen={!!guide} onShowGuide={showGuide} />;
   else if (state.phase === 'lobby') screen = <LobbyScreen game={game} state={state} isHost={isHost} />;
   else if (state.phase === 'finished') screen = <FinishedScreen game={game} state={state} />;
   else screen = <GameScreen game={game} state={state} isHost={isHost} />;
@@ -145,16 +95,7 @@ export default function App() {
             <Text style={s.bannerText}>연결이 끊겼어요. 다시 연결하는 중…</Text>
           </View>
         )}
-        <Animated.View style={{ flex: 1, transform: [{ translateX: slide }] }} {...pan.panHandlers}>
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <ScrollView ref={scrollRef} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-              <View style={s.inner}>{screen}</View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Animated.View>
-        {onHome && game.lastGame && !guide && (
-          <LastGameTab onPress={openLast} dot={game.lastGame.history.some((h) => h.canPeek)} />
-        )}
+        {!ready ? null : !state ? screen : <Page scrollRef={scrollRef}>{screen}</Page>}
         {showBanner && <BannerAd />}
         {notice && !game.error && <Notice key={notice} text={notice} onDone={() => setNotice(null)} />}
         {game.error && (
@@ -199,8 +140,6 @@ function Notice({ text, onDone }: { text: string; onDone: () => void }) {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  scroll: { flexGrow: 1, padding: 16, paddingBottom: 40 },
-  inner: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   banner: { backgroundColor: C.accentDark, padding: 8 },
   bannerText: { color: C.text, textAlign: 'center', fontSize: 13 },
   toast: {
