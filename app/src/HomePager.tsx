@@ -13,18 +13,18 @@ import { LastGameTab } from './LastGameTab';
 const NATIVE = Platform.OS !== 'web';
 /**
  * 너비의 30%까지만 밀린다. 거기 닿으면 진동이 오고 화면은 그 자리에 멈춘다.
- * 그 상태에서 손을 떼면 끝까지 넘어가고, 진동이 온 뒤 다시 반대로 밀면 바로 제자리로 돌아간다.
- * 30%에 닿기 전에 손을 떼도 제자리로.
+ * 그 상태에서 손을 떼면 끝까지 넘어간다. 진동이 온 뒤 다시 반대로 밀면 화면이 손가락을 따라 돌아오고,
+ * 그때 손을 떼면 제자리로 돌아간다. 30%에 닿기 전에 손을 떼도 제자리로.
  */
 const THRESH = 0.3;
-/** 진동이 온 뒤 이만큼(너비 비율) 되돌아오면 취소로 본다 */
+/** 진동이 온 뒤 이만큼(너비 비율) 되돌아오면 취소 (손을 떼면 제자리로) */
 const CANCEL_BACK = 0.04;
 
 /** 진동 (웹에서는 없음) */
 const buzz = {
   // 밀어서 30% 지점에 닿았을 때: 또렷한 툭 (이제 손을 떼면 넘어간다)
   arm: () => NATIVE && void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {}),
-  // 진동이 온 뒤 되돌려서 취소했을 때: 가벼운 톡
+  // 진동이 온 뒤 되돌려서 취소 상태가 됐을 때: 가벼운 톡
   cancel: () => NATIVE && void Haptics.selectionAsync().catch(() => {}),
   open: () => NATIVE && void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}),
   close: () => NATIVE && void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
@@ -35,7 +35,7 @@ const buzz = {
  * - 홈을 왼쪽으로 밀면(또는 오른쪽 위 탭을 누르면) 직전 게임 결과가 오른쪽에서 따라 들어온다.
  * - 결과 화면을 오른쪽으로 밀거나 "홈으로"·뒤로 가기를 누르면 돌아간다.
  * - 손가락을 따라오다 너비의 30%에서 멈추며 툭 하고 진동이 온다. 그때 손을 떼면 끝까지 넘어가고,
- *   손을 떼지 않고 다시 반대로 밀면 바로 돌아온다. 30% 전에 떼도 돌아온다.
+ *   손을 떼지 않고 다시 반대로 밀면 화면이 따라 돌아오고, 그때 떼면 제자리로 돌아온다. 30% 전에 떼도 돌아온다.
  *   홈은 살짝 작아지며 어두워지고, 들어오는 화면 가장자리엔 금빛이 돌고, 도착하면 반짝이가 터진다.
  */
 export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideOpen: boolean; onShowGuide: () => void }) {
@@ -44,7 +44,6 @@ export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideO
   const p = useRef(new Animated.Value(0)).current; // 0 = 홈, 1 = 직전 게임
   const at = useRef<0 | 1>(0);
   const ready = useRef(false); // 30%에 닿아 진동이 온 상태: 손을 떼면 넘어간다
-  const cancelled = useRef(false); // 진동 뒤 되돌려서 취소함: 손을 뗄 때까지 나머지 움직임은 무시
   const armed = useRef(new Animated.Value(0)).current; // 진동이 온 상태면 1: 가장자리가 밝아진다
   const lastScroll = useRef<ScrollViewInstance>(null);
   const [arrivals, setArrivals] = useState(0); // 도착할 때마다 반짝이
@@ -81,38 +80,26 @@ export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideO
       onPanResponderGrant: () => {
         p.stopAnimation();
         ready.current = false;
-        cancelled.current = false;
       },
       onPanResponderMove: (_, g) => {
-        if (cancelled.current) return;
         const from = at.current;
-        // 처음 자리에서 민 정도 (너비 비율, 넘어가는 쪽이 +)
+        // 처음 자리에서 민 정도 (너비 비율, 넘어가는 쪽이 +). 30%에서 멈춘다
         const d = (from === 0 ? -g.dx : g.dx) / live.current.width;
-        if (ready.current) {
-          // 진동이 온 뒤 다시 반대로 밀면: 바로 제자리로
-          if (d < THRESH - CANCEL_BACK) {
-            ready.current = false;
-            cancelled.current = true;
-            buzz.cancel();
-            Animated.timing(armed, { toValue: 0, duration: 200, useNativeDriver: NATIVE }).start();
-            live.current.settle(from);
-          }
-          return; // 30%에서 더 밀어도 멈춰 있다
-        }
         const moved = Math.min(THRESH, Math.max(0, d));
         p.setValue(from === 0 ? moved : 1 - moved);
-        if (moved >= THRESH) {
+        if (!ready.current && moved >= THRESH) {
           ready.current = true;
           buzz.arm();
           Animated.spring(armed, { toValue: 1, friction: 5, tension: 160, useNativeDriver: NATIVE }).start();
+        } else if (ready.current && d < THRESH - CANCEL_BACK) {
+          // 진동이 온 뒤 다시 반대로 밀었다: 화면은 계속 손가락을 따라오고, 손을 떼면 제자리로
+          ready.current = false;
+          buzz.cancel();
+          Animated.timing(armed, { toValue: 0, duration: 200, useNativeDriver: NATIVE }).start();
         }
       },
-      // 진동이 온 상태에서 손을 떼면 끝까지, 아니면 제자리로
+      // 30%에 닿아 있는 채로 손을 떼면 끝까지, 아니면 제자리로
       onPanResponderRelease: (_, g) => {
-        if (cancelled.current) {
-          cancelled.current = false;
-          return;
-        }
         const go = ready.current;
         ready.current = false;
         Animated.timing(armed, { toValue: 0, duration: 250, useNativeDriver: NATIVE }).start();
@@ -120,7 +107,6 @@ export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideO
       },
       onPanResponderTerminate: () => {
         ready.current = false;
-        cancelled.current = false;
         armed.setValue(0);
         live.current.settle(at.current);
       },

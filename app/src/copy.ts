@@ -91,7 +91,7 @@ export const COPY = {
       title: '방금 한 게임,\n다시 볼 수 있어요',
       hi: '다시 볼 수',
       body: '홈 오른쪽 위 ‘직전 게임’ 탭을 누르거나\n왼쪽으로 살짝 밀면 결과가 나와요.\n게임이 끝난 뒤 7일 동안 볼 수 있어요.',
-      warn: '바로 직전 1게임만\n확인할 수 있어요',
+      warn: '바로 직전 1게임만 확인할 수 있어요',
       warnHi: '1게임',
     },
   ] as { title: string; hi: string; body: string; note?: string; warn?: string; warnHi?: string }[],
