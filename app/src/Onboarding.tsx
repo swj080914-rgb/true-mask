@@ -197,7 +197,63 @@ function GenderArt() {
   );
 }
 
-const ARTS = [VoteArt, CountArt, GenderArt];
+/* ───────── 4장: 직전 게임 탭을 밀면 → 결과가 옆에서 들어옴 ───────── */
+
+const LAST_STEPS = [1200, 800, 2600];
+function LastArt() {
+  const step = useSteps(LAST_STEPS); // 0 홈, 1 탭을 왼쪽으로 밂, 2 결과가 들어옴
+  const pull = useRef(new Animated.Value(0)).current; // 0 → 1: 탭이 끌려감
+  const slide = useRef(new Animated.Value(0)).current; // 0 → 1: 결과 화면이 들어옴
+
+  useEffect(() => {
+    if (step === 0) {
+      pull.setValue(0);
+      slide.setValue(0);
+    }
+    if (step === 1) Animated.timing(pull, { toValue: 1, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+    if (step === 2) Animated.spring(slide, { toValue: 1, friction: 8, tension: 70, useNativeDriver: NATIVE }).start();
+  }, [step, pull, slide]);
+
+  const W = 260;
+  return (
+    <View style={[s.phone, { width: W }]}>
+      {/* 홈 */}
+      <Animated.View
+        style={[
+          s.phoneScreen,
+          { transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, -W * 0.3] }) }], opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }) },
+        ]}
+      >
+        <Text style={s.miniLogo}>TRUE MASK</Text>
+        <View style={s.miniField} />
+        <View style={[s.miniField, { width: '60%' }]} />
+        <View style={s.miniBtn} />
+        <Animated.View style={[s.miniTab, { transform: [{ translateX: pull.interpolate({ inputRange: [0, 1], outputRange: [0, -W * 0.25] }) }] }]}>
+          <Text style={s.miniTabText}>‹ 직전 게임</Text>
+          <Animated.View style={[s.finger, { opacity: pull.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 1, 1] }) }]} />
+        </Animated.View>
+      </Animated.View>
+      {/* 직전 게임 결과 */}
+      <Animated.View
+        style={[s.phoneScreen, s.phoneResult, { transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [W, 0] }) }] }]}
+      >
+        {step === 2 && <Burst trigger={step} radius={100} />}
+        <Text style={[s.miniLogo, { fontSize: 22 }]}>MASK OFF</Text>
+        <Text style={s.miniSub}>직전 게임 결과</Text>
+        {[4, 2, 5].map((n, i) => (
+          <View key={i} style={s.miniRow}>
+            <View style={s.miniBar}>
+              <View style={[s.miniBarFill, { width: `${(n / 6) * 100}%` }]} />
+            </View>
+            <Text style={s.miniNum}>{n}/6</Text>
+          </View>
+        ))}
+      </Animated.View>
+    </View>
+  );
+}
+
+const ARTS = [VoteArt, CountArt, GenderArt, LastArt];
 
 /** 제목에서 hi 부분만 금색으로 */
 function Title({ text, hi }: { text: string; hi: string }) {
@@ -215,7 +271,7 @@ function Title({ text, hi }: { text: string; hi: string }) {
   );
 }
 
-/** 처음 켰을 때 한 번 나오는 3장짜리 게임 설명. 홈의 "게임 방법"으로 다시 볼 수 있다. */
+/** 처음 켰을 때 한 번 나오는 4장짜리 게임 설명. 홈의 "게임 방법"으로 다시 볼 수 있다. */
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState(0);
@@ -297,7 +353,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         >
           <Title text={g.title} hi={g.hi} />
           <Text style={s.text}>{g.body}</Text>
-          {last && <Text style={s.note}>✦ {COPY.guideNote} ✦</Text>}
+          {g.note && <Text style={s.note}>✦ {g.note} ✦</Text>}
+          {g.warn && (
+            <View testID="guide-warn" style={s.warn}>
+              <Text style={s.warnTitle}>주의</Text>
+              <Text style={s.warnText}>{g.warn}</Text>
+            </View>
+          )}
         </Animated.View>
       </View>
       <View style={s.bottom}>
@@ -371,6 +433,31 @@ const s = StyleSheet.create({
   title: { color: C.text, fontSize: 30, fontWeight: '900', textAlign: 'center', letterSpacing: -0.6, lineHeight: 38 },
   text: { color: C.sub, fontSize: 16, lineHeight: 25, textAlign: 'center', marginTop: 14, fontWeight: '600' },
   note: { color: C.gold, fontSize: 13, fontWeight: '800', marginTop: 14 },
+  warn: {
+    marginTop: 16, borderRadius: 14, borderWidth: 2, borderColor: C.goldDark, backgroundColor: '#2A1F3F',
+    paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center', alignSelf: 'stretch',
+  },
+  warnTitle: { color: C.gold, fontSize: 13, fontWeight: '900', marginBottom: 4 },
+  warnText: { color: C.text, fontSize: 14, lineHeight: 21, fontWeight: '700', textAlign: 'center' },
+  phone: {
+    height: 200, borderRadius: 22, borderWidth: 3, borderColor: C.cardBorder, backgroundColor: C.bg, overflow: 'hidden',
+  },
+  phoneScreen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, padding: 16, paddingTop: 48, gap: 10, alignItems: 'center' },
+  phoneResult: { backgroundColor: C.card, paddingTop: 20 },
+  miniLogo: { fontFamily: DISPLAY_FONT, color: C.gold, fontSize: 20, letterSpacing: 1 },
+  miniSub: { color: C.sub, fontSize: 12, fontWeight: '800', marginTop: -6 },
+  miniField: { height: 16, width: '80%', borderRadius: 6, backgroundColor: C.inset, borderWidth: 1, borderColor: C.cardBorder },
+  miniBtn: { height: 26, width: '80%', borderRadius: 10, backgroundColor: C.accent, marginTop: 4 },
+  miniTab: {
+    position: 'absolute', top: 8, right: -6, flexDirection: 'row', alignItems: 'center',
+    backgroundColor: C.card, borderWidth: 2, borderColor: C.gold, borderRadius: 14, paddingVertical: 4, paddingLeft: 10, paddingRight: 14,
+  },
+  miniTabText: { color: C.gold, fontSize: 12, fontWeight: '900' },
+  finger: { position: 'absolute', left: 30, top: 14, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 2, borderColor: '#fff' },
+  miniRow: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' },
+  miniBar: { flex: 1, height: 10, borderRadius: 5, backgroundColor: C.inset, overflow: 'hidden' },
+  miniBarFill: { height: '100%', backgroundColor: C.yes, borderRadius: 5 },
+  miniNum: { color: C.text, fontSize: 12, fontWeight: '900', width: 30, textAlign: 'right' },
   bottom: { gap: 18, width: '100%', maxWidth: 480, alignSelf: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.cardBorder },

@@ -11,15 +11,13 @@ import { FinishedScreen } from './screens/FinishedScreen';
 import { LastGameTab } from './LastGameTab';
 
 const NATIVE = Platform.OS !== 'web';
-/** 너비의 25%만 밀면 진동이 오고, 그 상태에서 손을 떼면 끝까지 넘어간다. 그 전에 떼면 제자리로 */
+/** 너비의 25%까지만 밀린다. 거기 닿는 순간 진동이 오고, 손을 떼지 않아도 바로 넘어간다. 그 전에 떼면 제자리로 */
 const THRESH = 0.25;
 
 /** 진동 (웹에서는 없음) */
 const buzz = {
-  // 넘어갈 준비가 됐을 때 (25% 지점을 지남): 또렷한 툭
-  arm: () => NATIVE && void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {}),
-  // 다시 돌아와서 준비가 풀렸을 때: 가벼운 톡
-  disarm: () => NATIVE && void Haptics.selectionAsync().catch(() => {}),
+  // 밀어서 25% 지점에 닿았을 때: 또렷한 툭 (그리고 바로 넘어간다)
+  swipe: () => NATIVE && void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {}),
   open: () => NATIVE && void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}),
   close: () => NATIVE && void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
 };
@@ -28,7 +26,8 @@ const buzz = {
  * 홈 + 직전 게임 결과를 옆으로 넘기는 두 장짜리 화면.
  * - 홈을 왼쪽으로 밀면(또는 오른쪽 위 탭을 누르면) 직전 게임 결과가 오른쪽에서 따라 들어온다.
  * - 결과 화면을 오른쪽으로 밀거나 "홈으로"·뒤로 가기를 누르면 돌아간다.
- * - 손가락을 그대로 따라오고, 4분의 1쯤 밀면 툭 하고 진동이 온다. 그때 손을 떼면 끝까지 넘어가고, 그 전에 떼면 돌아온다.
+ * - 손가락을 따라오다 너비의 4분의 1에서 멈춘다. 거기 닿으면 툭 하고 진동이 오고, 손을 떼지 않아도 바로 끝까지 넘어간다.
+ *   그 전에 떼면 돌아온다.
  *   홈은 살짝 작아지며 어두워지고, 들어오는 화면 가장자리엔 금빛이 돌고, 도착하면 반짝이가 터진다.
  */
 export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideOpen: boolean; onShowGuide: () => void }) {
@@ -36,12 +35,13 @@ export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideO
   const last = game.lastGame;
   const p = useRef(new Animated.Value(0)).current; // 0 = 홈, 1 = 직전 게임
   const at = useRef<0 | 1>(0);
-  const crossed = useRef(false);
-  const armed = useRef(new Animated.Value(0)).current; // 진동이 온 상태면 1: 가장자리가 밝아진다
+  const fired = useRef(false); // 이번 밀기로 이미 넘어갔는지 (손을 뗄 때까지 나머지 움직임은 무시)
+  const armed = useRef(new Animated.Value(0)).current; // 진동이 온 순간 1: 가장자리가 확 밝아졌다 사라진다
   const lastScroll = useRef<ScrollViewInstance>(null);
   const [arrivals, setArrivals] = useState(0); // 도착할 때마다 반짝이
 
-  const settle = (to: 0 | 1, velocity = 0) => {
+  /** swiped: 밀어서 넘어갈 때는 이미 진동이 왔으니 도착 진동은 생략 */
+  const settle = (to: 0 | 1, velocity = 0, swiped = false) => {
     const from = at.current;
     at.current = to;
     Animated.spring(p, { toValue: to, velocity, tension: 68, friction: 12, useNativeDriver: NATIVE }).start();
@@ -49,11 +49,11 @@ export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideO
     if (to === 1) {
       lastScroll.current?.scrollTo({ y: 0, animated: false });
       game.openLast();
-      buzz.open();
+      if (!swiped) buzz.open();
       setArrivals((n) => n + 1);
     } else {
       game.closeLast();
-      buzz.close();
+      if (!swiped) buzz.close();
     }
   };
 
@@ -71,28 +71,38 @@ export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideO
       },
       onPanResponderGrant: () => {
         p.stopAnimation();
-        crossed.current = false;
+        fired.current = false;
       },
       onPanResponderMove: (_, g) => {
-        const v = Math.min(1, Math.max(0, at.current - g.dx / live.current.width));
+        if (fired.current) return;
+        // 처음 자리에서 너비의 25%까지만 따라온다
+        const from = at.current;
+        const lo = from === 0 ? 0 : 1 - THRESH;
+        const hi = from === 0 ? THRESH : 1;
+        const v = Math.min(hi, Math.max(lo, from - g.dx / live.current.width));
         p.setValue(v);
-        const over = at.current === 0 ? v > THRESH : v < 1 - THRESH;
-        if (over !== crossed.current) {
-          crossed.current = over;
-          (over ? buzz.arm : buzz.disarm)();
-          Animated.spring(armed, { toValue: over ? 1 : 0, friction: 5, tension: 160, useNativeDriver: NATIVE }).start();
+        // 끝(25%)에 닿으면: 진동 → 손을 떼지 않아도 바로 넘어간다
+        if (v === (from === 0 ? hi : lo)) {
+          fired.current = true;
+          buzz.swipe();
+          armed.setValue(1);
+          Animated.timing(armed, { toValue: 0, duration: 450, useNativeDriver: NATIVE }).start();
+          live.current.settle((1 - from) as 0 | 1, Math.abs(g.vx), true);
         }
       },
-      // 진동이 온 상태(25% 지점을 지남)에서 손을 뗐을 때만 넘어간다
+      // 25%에 닿기 전에 손을 떼면 제자리로
       onPanResponderRelease: (_, g) => {
-        const to = crossed.current ? ((1 - at.current) as 0 | 1) : at.current;
-        crossed.current = false;
-        Animated.timing(armed, { toValue: 0, duration: 250, useNativeDriver: NATIVE }).start();
-        live.current.settle(to, Math.abs(g.vx));
+        if (fired.current) {
+          fired.current = false;
+          return;
+        }
+        live.current.settle(at.current, Math.abs(g.vx));
       },
       onPanResponderTerminate: () => {
-        crossed.current = false;
-        armed.setValue(0);
+        if (fired.current) {
+          fired.current = false;
+          return;
+        }
         live.current.settle(at.current);
       },
     }),
