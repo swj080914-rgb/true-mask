@@ -205,7 +205,8 @@ export function useGame(): Game {
     const args = lastArgs();
     const g = lastGame;
     if (isDemo(g)) {
-      if (fn === 'tm_last_peek') demoRef.current.opened.add(extra.p_idx as number);
+      // 서버와 같이 광고는 한 판에 1개만
+      if (fn === 'tm_last_peek' && demoRef.current.opened.size === 0) demoRef.current.opened.add(extra.p_idx as number);
       setLastGame(demoOrNull());
       return true;
     }
