@@ -89,8 +89,9 @@ create table if not exists truemask.peeks (
   idx int not null,
   primary key (player_id, idx)
 );
--- 질문 목록. 질문 추가·수정은 아래 "질문 데이터" 목록에서 한다 (대시보드에서 추가하면 다시 실행할 때 지워짐). enabled 끄기만 대시보드에서 해도 유지된다.
--- 질문 목록. 대시보드 Table Editor 에서 추가/수정/비활성화 가능 (앱 재배포 불필요)
+
+-- 질문 목록. 질문 추가·수정은 아래 "질문 데이터" 목록에서 한다 (대시보드에서 추가하면 다시 실행할 때 지워짐).
+-- enabled 끄기만 대시보드에서 해도 유지된다.
 create table if not exists truemask.questions (
   id serial primary key,
   mode text not null check (mode in ('common', 'mixed', 'male', 'female')),
@@ -123,6 +124,49 @@ create table if not exists truemask.premium_receipts (
   used_at timestamptz not null default now()
 );
 
+-- 끝난 게임의 보관본: 방을 나간 뒤에도(예: 학교에서 하고 집에 와서) 직전 게임 결과를 다시 보고
+-- 광고·1회권으로 열 수 있게, 최종 결과를 7일 동안 따로 보관한다 (sweep 이 지움).
+-- 닉네임·성별·방 코드는 남기지 않는다. 결과는 results 와 같은 집계 숫자와 남녀 섞임(both/one)뿐이다.
+create table if not exists truemask.archives (
+  id uuid primary key default gen_random_uuid(),
+  mode text not null check (mode in ('mixed', 'male', 'female')),
+  -- 게임이 끝날 때 방에 남자나 여자가 1명뿐이었는지 (그러면 결제·광고를 막는다)
+  lonely boolean not null,
+  finished_at timestamptz not null default now()
+);
+-- results 와 같은 모양 (archive_id 자리만 다름). results 에 칸을 더하면 여기도 같이 더한다.
+create table if not exists truemask.archive_results (
+  archive_id uuid not null references truemask.archives (id) on delete cascade,
+  idx int not null,
+  question text not null,
+  yes int not null,
+  total int not null,
+  yes_genders text check (yes_genders in ('both', 'one')),
+  peekable boolean not null default false,
+  gender_hidden boolean not null default false,
+  masked boolean not null default false,
+  primary key (archive_id, idx)
+);
+-- 게임이 끝날 때 방에 있던 참가자 자리. 참가자 id 와 비밀 토큰이 그대로라 방을 나간 뒤에도 본인만 볼 수 있다.
+create table if not exists truemask.archive_seats (
+  archive_id uuid not null references truemask.archives (id) on delete cascade,
+  player_id uuid not null,
+  secret uuid not null,
+  game_pass boolean not null default false, -- 이 판 1회권을 샀는지 (방에서 샀든 나중에 샀든)
+  primary key (archive_id, player_id)
+);
+create index if not exists archive_seats_player_idx on truemask.archive_seats (player_id);
+-- 광고로 연 질문 (방에서 열었든 나중에 열었든)
+create table if not exists truemask.archive_peeks (
+  archive_id uuid not null,
+  player_id uuid not null,
+  idx int not null,
+  primary key (archive_id, player_id, idx),
+  foreign key (archive_id, player_id) references truemask.archive_seats (archive_id, player_id) on delete cascade
+);
+-- 방에서 지금 보여주는 최종 결과의 보관본
+alter table truemask.rooms add column if not exists archive_id uuid references truemask.archives (id) on delete set null;
+
 -- 앱이 Realtime 으로 구독하는 유일한 테이블. 방 id 와 버전 숫자만 있다.
 create table if not exists public.tm_room_signals (
   room_id uuid primary key references truemask.rooms (id) on delete cascade,
@@ -142,6 +186,10 @@ alter table truemask.config enable row level security;
 alter table truemask.rate_events enable row level security;
 alter table truemask.premium_receipts enable row level security;
 alter table truemask.peeks enable row level security;
+alter table truemask.archives enable row level security;
+alter table truemask.archive_results enable row level security;
+alter table truemask.archive_seats enable row level security;
+alter table truemask.archive_peeks enable row level security;
 alter table public.tm_room_signals enable row level security;
 
 revoke all on all tables in schema truemask from public, anon, authenticated;
@@ -259,6 +307,7 @@ as $$
   where r.created_at < now() - interval '1 day'
      or not exists (select 1 from players p where p.room_id = r.id and p.last_seen > now() - interval '10 minutes');
   delete from rate_events where at < now() - interval '1 hour';
+  delete from archives where finished_at < now() - interval '7 days';
 $$;
 
 create or replace function truemask.clean_nickname(n text) returns text
@@ -272,7 +321,7 @@ create or replace function truemask.reset_lobby(p_room uuid) returns void
 language plpgsql set search_path = truemask, pg_temp
 as $$
 begin
-  update rooms set phase = 'lobby', questions = '{}', question_index = 0 where id = p_room;
+  update rooms set phase = 'lobby', questions = '{}', question_index = 0, archive_id = null where id = p_room;
   delete from votes where room_id = p_room;
   delete from results where room_id = p_room;
   -- 1회권과 광고로 연 질문은 "이번 판"에만 적용되므로 새 판을 위해 대기실로 돌아가면 꺼진다
@@ -580,6 +629,76 @@ as $$
   from rooms r, players me where r.id = p_room and me.id = p_player and me.room_id = r.id
 $$;
 
+-- 게임이 끝나는 순간 최종 결과를 보관한다 (tm_next)
+create or replace function truemask.archive_game(p_room uuid) returns void
+language plpgsql set search_path = truemask, pg_temp
+as $$
+declare
+  r rooms;
+  a uuid;
+begin
+  select * into r from rooms where id = p_room;
+  insert into archives (mode, lonely) values (r.mode, lonely_gender(r)) returning id into a;
+  insert into archive_results (archive_id, idx, question, yes, total, yes_genders, peekable, gender_hidden, masked)
+    select a, idx, question, yes, total, yes_genders, peekable, gender_hidden, masked
+    from results where room_id = p_room;
+  insert into archive_seats (archive_id, player_id, secret)
+    select a, id, secret from players where room_id = p_room;
+  update rooms set archive_id = a where id = p_room;
+end $$;
+
+-- 평생권(GOLD MASK) 확인. 보관본은 방 밖에서 보므로 볼 때마다 앱이 함께 보낸다.
+-- TODO(출시): RevenueCat 확인으로 교체 (tm_claim_lifetime 과 같이)
+create or replace function truemask.lifetime_ok(p_lifetime text) returns boolean
+language sql stable set search_path = truemask, pg_temp
+as $$ select coalesce((select value from config where key = 'allow_mock_premium') = 'true' and p_lifetime = 'mock-lifetime', false) $$;
+
+-- 보관본에서 이 사람의 결제 칸 (purchase_status 와 같은 규칙. 방 구성은 게임이 끝날 때 기준)
+create or replace function truemask.archive_purchase(a truemask.archives, st truemask.archive_seats, p_life boolean) returns text
+language sql stable set search_path = truemask, pg_temp
+as $$
+  select case
+    when a.mode <> 'mixed' then 'none'
+    when a.lonely then 'blocked'
+    when p_life or st.game_pass then 'none'
+    when not exists (select 1 from archive_results x where x.archive_id = a.id and x.peekable) then 'none'
+    else 'open'
+  end
+$$;
+
+-- 보관본을 앱의 방 상태(RoomState)와 같은 모양으로. 최종 결과 화면을 그대로 쓰기 위해서다.
+create or replace function truemask.archive_state(a truemask.archives, st truemask.archive_seats, p_life boolean) returns jsonb
+language sql stable set search_path = truemask, pg_temp
+as $$
+  select jsonb_build_object(
+    'roomId', a.id,
+    'version', 0,
+    'code', '',
+    'mode', a.mode,
+    'questionCount', (select count(*) from archive_results x where x.archive_id = a.id),
+    'myPass', case when a.mode = 'mixed' and not a.lonely then
+                case when p_life then 'lifetime' when st.game_pass then 'oneGame' end end,
+    'purchase', archive_purchase(a, st, p_life),
+    'phase', 'finished',
+    'players', '[]'::jsonb,
+    'questionIndex', 0,
+    'currentQuestion', null,
+    'votedCount', 0,
+    'voterCount', 0,
+    'lastResult', null,
+    'finishedAt', a.finished_at,
+    'history', coalesce((
+      select jsonb_agg(result_json(
+        jsonb_populate_record(null::truemask.results, to_jsonb(x) || jsonb_build_object('room_id', x.archive_id)),
+        a.mode = 'mixed' and not a.lonely and (p_life or st.game_pass or exists (
+          select 1 from archive_peeks k where k.archive_id = a.id and k.player_id = st.player_id and k.idx = x.idx)),
+        archive_purchase(a, st, p_life) = 'open'
+      ) order by x.idx)
+      from archive_results x where x.archive_id = a.id
+    ), '[]'::jsonb)
+  )
+$$;
+
 -- 내부 함수는 앱에서 호출할 수 없게 잠근다
 revoke all on all functions in schema truemask from public, anon, authenticated;
 
@@ -740,6 +859,7 @@ begin
   end if;
   insert into premium_receipts (receipt, room_id) values (p_receipt, r.id);
   update players set game_pass = true where id = p.id returning * into p;
+  update archive_seats set game_pass = true where archive_id = r.archive_id and player_id = p.id;
   return state(r.id, p.id);
 end $$;
 
@@ -795,7 +915,108 @@ begin
   if exists (select 1 from premium_receipts where receipt = p_ad) then perform fail('이미 사용한 광고예요.'); end if;
   insert into premium_receipts (receipt, room_id) values (p_ad, r.id);
   insert into peeks (player_id, room_id, idx) values (p.id, r.id, p_idx);
+  insert into archive_peeks (archive_id, player_id, idx)
+    select r.archive_id, p.id, p_idx
+    where exists (select 1 from archive_seats where archive_id = r.archive_id and player_id = p.id)
+    on conflict do nothing;
   return state(r.id, p.id);
+end $$;
+
+-- 직전 게임(내가 마지막으로 끝까지 한 게임)의 최종 결과. 방을 나간 뒤에도 7일 동안 본인만 볼 수 있다.
+-- 없으면 null. p_lifetime: GOLD MASK를 켜 둔 사람만 보낸다.
+create or replace function public.tm_last_game(p_player uuid, p_secret uuid, p_lifetime text default null) returns jsonb
+language plpgsql security definer set search_path = truemask, pg_temp
+as $$
+declare
+  st archive_seats;
+  a archives;
+begin
+  select s.* into st from archive_seats s join archives x on x.id = s.archive_id
+   where s.player_id = p_player and s.secret = p_secret
+   order by x.finished_at desc limit 1;
+  if not found then return null; end if;
+  select * into a from archives where id = st.archive_id;
+  return archive_state(a, st, lifetime_ok(p_lifetime));
+end $$;
+
+-- 보관본 확인 + 결제·광고 가능 여부 (assert_can_buy 와 같은 규칙)
+create or replace function truemask.archive_enter(p_player uuid, p_secret uuid, p_archive uuid, p_life boolean)
+returns truemask.archive_seats
+language plpgsql set search_path = truemask, pg_temp
+as $$
+declare
+  st archive_seats;
+  a archives;
+  v text;
+begin
+  select * into st from archive_seats where archive_id = p_archive and player_id = p_player and secret = p_secret for update;
+  if not found then perform fail('지난 게임 기록이 없어요. (7일이 지나면 사라져요)'); end if;
+  select * into a from archives where id = p_archive;
+  v := archive_purchase(a, st, p_life);
+  if v = 'blocked' then perform fail('한 성별이 1명뿐이라 익명 보호를 위해 열 수 없어요.'); end if;
+  if a.mode = 'mixed' and (p_life or st.game_pass) then perform fail('이미 이번 판 전부 볼 수 있어요.'); end if;
+  if v <> 'open' then perform fail('이 게임은 열 수 있는 질문이 없어요.'); end if;
+  return st;
+end $$;
+
+-- 직전 게임 1회권 (방을 나간 뒤에 사는 경우). 아직 그 방 최종 결과에 있으면 방에서도 바로 보인다.
+revoke all on function truemask.archive_enter(uuid, uuid, uuid, boolean) from public, anon, authenticated;
+
+create or replace function public.tm_last_unlock(
+  p_player uuid, p_secret uuid, p_archive uuid, p_receipt text, p_lifetime text default null
+) returns jsonb
+language plpgsql security definer set search_path = truemask, pg_temp
+as $$
+declare
+  st archive_seats := archive_enter(p_player, p_secret, p_archive, lifetime_ok(p_lifetime));
+  a archives;
+begin
+  if not ((select value from config where key = 'allow_mock_premium') = 'true'
+          and coalesce(p_receipt, '') like 'mock-receipt:%') then
+    perform fail('결제를 확인하지 못했어요.');
+  end if;
+  if exists (select 1 from premium_receipts where receipt = p_receipt) then
+    perform fail('이미 사용한 결제예요.');
+  end if;
+  insert into premium_receipts (receipt) values (p_receipt);
+  update archive_seats set game_pass = true where archive_id = p_archive and player_id = p_player returning * into st;
+  update players pl set game_pass = true from rooms r
+   where pl.id = p_player and r.id = pl.room_id and r.archive_id = p_archive;
+  select * into a from archives where id = p_archive;
+  return archive_state(a, st, lifetime_ok(p_lifetime));
+end $$;
+
+-- 직전 게임에서 광고를 보고 질문 하나 열기
+create or replace function public.tm_last_peek(
+  p_player uuid, p_secret uuid, p_archive uuid, p_idx int, p_ad text, p_lifetime text default null
+) returns jsonb
+language plpgsql security definer set search_path = truemask, pg_temp
+as $$
+declare
+  st archive_seats := archive_enter(p_player, p_secret, p_archive, lifetime_ok(p_lifetime));
+  a archives;
+  x archive_results;
+begin
+  select * into x from archive_results where archive_id = p_archive and idx = p_idx;
+  if not found then perform fail('그런 질문은 없어요.'); end if;
+  if exists (select 1 from archive_peeks where archive_id = p_archive and player_id = p_player and idx = p_idx) then
+    perform fail('이미 연 질문이에요.');
+  end if;
+  if x.gender_hidden then perform fail('한 성별 인원이 너무 적어 익명 보호를 위해 열 수 없어요.'); end if;
+  if not x.peekable then perform fail('이 질문은 열 수 없어요.'); end if;
+  if not ((select value from config where key = 'allow_mock_premium') = 'true'
+          and coalesce(p_ad, '') like 'mock-ad:%') then
+    perform fail('광고 시청을 확인하지 못했어요.');
+  end if;
+  if exists (select 1 from premium_receipts where receipt = p_ad) then perform fail('이미 사용한 광고예요.'); end if;
+  insert into premium_receipts (receipt) values (p_ad);
+  insert into archive_peeks (archive_id, player_id, idx) values (p_archive, p_player, p_idx);
+  insert into peeks (player_id, room_id, idx)
+    select pl.id, pl.room_id, p_idx from players pl join rooms r on r.id = pl.room_id
+     where pl.id = p_player and r.archive_id = p_archive
+    on conflict do nothing;
+  select * into a from archives where id = p_archive;
+  return archive_state(a, st, lifetime_ok(p_lifetime));
 end $$;
 
 create or replace function public.tm_start(p_player uuid, p_secret uuid) returns jsonb
@@ -889,6 +1110,7 @@ begin
   if r.phase <> 'reveal' then perform fail('결과 공개 후에 넘어갈 수 있어요.'); end if;
   if r.question_index + 1 >= coalesce(array_length(r.questions, 1), 0) then
     update rooms set phase = 'finished' where id = r.id;
+    perform archive_game(r.id);
   else
     update rooms set question_index = question_index + 1 where id = r.id;
     perform begin_question(r.id);
@@ -897,17 +1119,8 @@ begin
   return state(r.id, p.id);
 end $$;
 
-create or replace function public.tm_restart(p_player uuid, p_secret uuid) returns jsonb
-language plpgsql security definer set search_path = truemask, pg_temp
-as $$
-declare
-  p players := enter(p_player, p_secret);
-  r rooms := assert_host(p);
-begin
-  perform reset_lobby(r.id);
-  perform bump(r.id);
-  return state(r.id, p.id);
-end $$;
+-- "한 판 더"는 없앴다. 게임이 끝나면 각자 나가고, 결과는 보관본(tm_last_game)으로 다시 본다.
+drop function if exists public.tm_restart(uuid, uuid);
 
 -- 공개 함수만 앱(anon)에 실행 권한 부여
 do $$
@@ -927,7 +1140,9 @@ begin
     'tm_vote(uuid,uuid,boolean)',
     'tm_force_reveal(uuid,uuid)',
     'tm_next(uuid,uuid)',
-    'tm_restart(uuid,uuid)'
+    'tm_last_game(uuid,uuid,text)',
+    'tm_last_unlock(uuid,uuid,uuid,text,text)',
+    'tm_last_peek(uuid,uuid,uuid,int,text,text)'
   ] loop
     execute format('revoke all on function public.%s from public', f);
     execute format('grant execute on function public.%s to anon, authenticated', f);

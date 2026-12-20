@@ -9,6 +9,8 @@ import * as purchases from './purchases';
 const HEARTBEAT_MS = 8000;
 /** 앱이 꺼졌다 켜져도 원래 방으로 돌아가기 위해 폰에 저장해 두는 키 */
 const SESSION_KEY = 'truemask.session';
+/** 마지막으로 끝까지 한 게임의 내 자리 (참가자 id + 비밀 토큰). 방을 나간 뒤 직전 게임 결과를 다시 볼 때 쓴다 */
+const LAST_KEY = 'truemask.lastGame';
 
 const saveSession = (s: Session | null) =>
   (s ? AsyncStorage.setItem(SESSION_KEY, JSON.stringify(s)) : AsyncStorage.removeItem(SESSION_KEY)).catch(() => {});
@@ -44,7 +46,16 @@ export interface Game {
   vote: (yes: boolean) => Promise<boolean>;
   forceReveal: () => void;
   next: () => void;
-  restart: () => void;
+  /** 직전 게임(마지막으로 끝까지 한 게임)의 최종 결과. 서버에 7일 보관. 없으면 null */
+  lastGame: RoomState | null;
+  /** 홈에서 직전 게임 결과를 보는 중 */
+  viewingLast: boolean;
+  openLast: () => void;
+  closeLast: () => void;
+  /** 직전 게임 1회권 (방을 나간 뒤 집에서 사는 경우) */
+  lastBuyOneGame: () => Promise<boolean>;
+  /** 직전 게임에서 광고 보고 질문 하나 열기 */
+  lastPeek: (idx: number, adToken: string) => Promise<boolean>;
 }
 
 interface Session {
@@ -70,6 +81,9 @@ export function useGame(): Game {
   const lifetimeRef = useRef(false);
   const ownedRef = useRef(false);
   const onRef = useRef(true);
+  const lastSeatRef = useRef<{ playerId: string; secret: string } | null>(null);
+  const [lastGame, setLastGame] = useState<RoomState | null>(null);
+  const [viewingLast, setViewingLast] = useState(false);
 
   useEffect(() => {
     void Promise.all([purchases.hasLifetime(), purchases.isLifetimeOn()]).then(([owned, on]) => {
@@ -142,6 +156,47 @@ export function useGame(): Game {
     const r = await rpc<RoomState>('tm_sync', { p_player: s.playerId, p_secret: s.secret }, { silent: true });
     if (r.ok && sessionRef.current === s) applyState(r.data);
   }, [rpc, applyState]);
+
+  // ── 직전 게임 ──────────────────────────────────────────────
+  const lastArgs = () => {
+    const seat = lastSeatRef.current;
+    return seat
+      ? { p_player: seat.playerId, p_secret: seat.secret, p_lifetime: lifetimeRef.current ? purchases.LIFETIME_RECEIPT : null }
+      : null;
+  };
+
+  /** 직전 게임 결과를 서버에서 받아온다 (7일 지나 사라졌으면 저장도 지운다) */
+  const loadLast = useCallback(async () => {
+    if (!lastSeatRef.current) {
+      try {
+        const raw = await AsyncStorage.getItem(LAST_KEY);
+        lastSeatRef.current = raw ? JSON.parse(raw) : null;
+      } catch {
+        lastSeatRef.current = null;
+      }
+    }
+    const seat = lastSeatRef.current;
+    const args = lastArgs();
+    if (!seat || !args) return setLastGame(null);
+    const r = await rpc<RoomState | null>('tm_last_game', args, { silent: true });
+    if (!r.ok || lastSeatRef.current !== seat) return;
+    setLastGame(r.data);
+    if (!r.data) {
+      lastSeatRef.current = null;
+      setViewingLast(false);
+      void AsyncStorage.removeItem(LAST_KEY).catch(() => {});
+    }
+  }, [rpc]);
+
+  /** 직전 게임 결제·광고 호출 */
+  const lastAct = async (fn: string, extra: Record<string, unknown>) => {
+    const args = lastArgs();
+    const g = lastGame;
+    if (!args || !g) return false;
+    const r = await rpc<RoomState>(fn, { ...args, p_archive: g.roomId, ...extra });
+    if (r.ok) setLastGame(r.data);
+    return r.ok;
+  };
 
   /** 방 상태를 바꾸는 호출. 결과로 새 상태를 받아 바로 반영한다. */
   const act = async (fn: string, extra: Record<string, unknown> = {}) => {
@@ -218,6 +273,22 @@ export function useGame(): Game {
     };
   }, [roomId, sync]);
 
+  // 게임이 끝나면 내 자리를 기억해 둔다 (방을 나간 뒤에도 직전 게임 결과를 다시 볼 수 있게)
+  const finishedRoom = state?.phase === 'finished' ? state.roomId : null;
+  useEffect(() => {
+    const s = sessionRef.current;
+    if (!finishedRoom || !s) return;
+    const seat = { playerId: s.playerId, secret: s.secret };
+    lastSeatRef.current = seat;
+    void AsyncStorage.setItem(LAST_KEY, JSON.stringify(seat)).catch(() => {});
+  }, [finishedRoom]);
+
+  // 홈에 있을 때, 그리고 GOLD MASK를 사거나 켜고 끌 때 직전 게임 결과를 다시 받아온다
+  const atHome = !restoring && !state;
+  useEffect(() => {
+    if (atHome) void loadLast();
+  }, [atHome, lifetime, lifetimeOn, loadLast]);
+
   const enter = (r: RpcResult<{ playerId: string; secret: string; state: RoomState; error?: string }>) => {
     if (!r.ok) return false;
     if (r.data.error) {
@@ -228,6 +299,7 @@ export function useGame(): Game {
     void saveSession(sessionRef.current);
     setPlayerId(r.data.playerId);
     stateRef.current = null;
+    setViewingLast(false);
     applyState(r.data.state);
     void claimLifetime();
     return true;
@@ -304,6 +376,21 @@ export function useGame(): Game {
     vote: (yes) => act('tm_vote', { p_yes: yes }),
     forceReveal: () => void act('tm_force_reveal'),
     next: () => void act('tm_next'),
-    restart: () => void act('tm_restart'),
+    lastGame,
+    viewingLast,
+    openLast: () => setViewingLast(true),
+    closeLast: () => setViewingLast(false),
+    lastBuyOneGame: async () => {
+      // 결제창을 띄우기 직전에 최신 상태를 확인: 이미 열려 있거나 막혔으면 결제하지 않는다
+      const args = lastArgs();
+      if (!args || !lastGame) return false;
+      const r = await rpc<RoomState | null>('tm_last_game', args);
+      if (!r.ok || !r.data) return false;
+      setLastGame(r.data);
+      if (r.data.purchase !== 'open') return false;
+      const receipt = await purchases.buyOneGame();
+      return receipt ? lastAct('tm_last_unlock', { p_receipt: receipt }) : false;
+    },
+    lastPeek: (idx, adToken) => lastAct('tm_last_peek', { p_idx: idx, p_ad: adToken }),
   };
 }

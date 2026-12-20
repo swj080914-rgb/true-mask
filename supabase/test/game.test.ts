@@ -76,7 +76,8 @@ afterAll(async () => {
 
 describe('권한 (익명성의 핵심)', () => {
   it('앱(anon)은 투표·참가자·방 테이블을 직접 읽을 수 없다', async () => {
-    for (const t of ['votes', 'players', 'rooms', 'results', 'questions', 'premium_receipts']) {
+    for (const t of ['votes', 'players', 'rooms', 'results', 'questions', 'premium_receipts',
+      'archives', 'archive_results', 'archive_seats', 'archive_peeks']) {
       await expect(asAnon(`select * from truemask.${t}`)).rejects.toThrow(/permission denied/);
     }
   });
@@ -271,18 +272,84 @@ describe('게임 진행', () => {
     expect(qs(s).some((h: any) => h.yesGenders || h.genderHidden || h.canPeek)).toBe(false);
   });
 
-  it('1회권과 광고로 연 질문은 이번 판만: 한 판 더 하면 꺼진다', async () => {
+  it('한 판 더는 없다', async () => {
+    const { rows } = await db.query(`select 1 from pg_proc where proname = 'tm_restart'`);
+    expect(rows).toHaveLength(0);
+  });
+
+  const last = (p: P, extra: Record<string, unknown> = {}) => rpc('tm_last_game', { ...auth(p), ...extra });
+  const aid = (st: any) => st.roomId as string;
+
+  it('직전 게임: 방을 나간 뒤에도 본인만 다시 보고, 광고·1회권으로 열 수 있다', async () => {
     const { players } = await room(SIX);
+    expect(await last(players[1])).toBeNull(); // 아직 끝난 게임이 없다
     await rpc('tm_start', auth(players[0]));
-    await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+    await playAll(players, [BOTH, ONE, BOTH, ONE, BOTH]);
     await rpc('tm_unlock_premium', { ...auth(players[0]), p_receipt: receipt() });
-    await rpc('tm_peek', { ...auth(players[1]), p_idx: 0, p_ad: ad() });
-    expect((await rpc('tm_restart', auth(players[0]))).myPass).toBeNull();
-    await rpc('tm_start', auth(players[0]));
-    const s = await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+
+    // 나간 사람도 볼 수 있다. 닉네임·성별은 없다
+    await rpc('tm_leave', auth(players[1]));
+    let s = await last(players[1]);
+    expect(s.phase).toBe('finished');
+    expect(s.history).toHaveLength(5);
+    expect(s.players).toEqual([]);
     expect(s.purchase).toBe('open');
-    expect(qs(s).some((h: any) => h.yesGenders)).toBe(false);
-    expect(qs(await rpc('tm_sync', auth(players[1]))).some((h: any) => h.yesGenders)).toBe(false);
+    expect(s.myPass).toBeNull();
+    expect(qs(s).every((h: any) => h.canPeek && !h.yesGenders)).toBe(true);
+    expect(JSON.stringify(s)).not.toMatch(/"p\d"|"M"|"F"/);
+    // 토큰이 틀리면 아무것도 없다
+    expect(await rpc('tm_last_game', { p_player: players[1].id, p_secret: players[2].secret })).toBeNull();
+
+    // 광고로 질문 하나
+    s = await rpc('tm_last_peek', { ...auth(players[1]), p_archive: aid(s), p_idx: 1, p_ad: ad() });
+    expect(s.history[1].yesGenders).toBe('one');
+    expect(s.history.filter((h: any) => h.yesGenders)).toHaveLength(1);
+    await expect(rpc('tm_last_peek', { ...auth(players[1]), p_archive: aid(s), p_idx: 1, p_ad: ad() })).rejects.toThrow(/이미/);
+
+    // 집에서 1회권
+    await rpc('tm_leave', auth(players[2]));
+    const s2 = await rpc('tm_last_unlock', { ...auth(players[2]), p_archive: aid(s), p_receipt: receipt() });
+    expect(s2.myPass).toBe('oneGame');
+    expect(qs(s2).every((h: any) => h.yesGenders)).toBe(true);
+    await expect(rpc('tm_last_unlock', { ...auth(players[2]), p_archive: aid(s), p_receipt: receipt() })).rejects.toThrow(/이미/);
+    // 다른 사람에게는 변화 없음
+    expect((await last(players[1])).myPass).toBeNull();
+
+    // 방에서 산 1회권은 보관본에도 남는다
+    expect((await last(players[0])).myPass).toBe('oneGame');
+    // 아직 방에 있는 사람이 보관본에서 열면 방 화면에도 보인다
+    await rpc('tm_last_peek', { ...auth(players[3]), p_archive: aid(s), p_idx: 0, p_ad: ad() });
+    expect((await rpc('tm_sync', auth(players[3]))).history[0].yesGenders).toBe('both');
+    // GOLD MASK를 켜 둔 사람은 전부 보인다 (가짜 값은 무시)
+    expect((await last(players[4], { p_lifetime: 'mock-lifetime' })).myPass).toBe('lifetime');
+    expect((await last(players[4], { p_lifetime: 'fake' })).myPass).toBeNull();
+  });
+
+  it('직전 게임도 한 성별이 1명뿐이면 막히고, 혼성이 아니면 결제 칸이 없다', async () => {
+    const a = await room(['M', 'F', 'F', 'F']);
+    await rpc('tm_start', auth(a.players[0]));
+    await playToEnd(a.players, [true, true, true, false]);
+    const s = await last(a.players[1]);
+    expect(s.purchase).toBe('blocked');
+    await expect(rpc('tm_last_unlock', { ...auth(a.players[1]), p_archive: aid(s), p_receipt: receipt() })).rejects.toThrow(/1명뿐/);
+    expect((await last(a.players[1], { p_lifetime: 'mock-lifetime' })).myPass).toBeNull();
+
+    const b = await room(['M', 'M', 'M']);
+    await rpc('tm_start', auth(b.players[0]));
+    await playToEnd(b.players, [true, false, true]);
+    const t = await last(b.players[2]);
+    expect(t.history).toHaveLength(5);
+    expect(t.purchase).toBe('none');
+  });
+
+  it('직전 게임은 7일이 지나면 지워진다', async () => {
+    const { players } = await room(['M', 'F', 'M']);
+    await rpc('tm_start', auth(players[0]));
+    await playToEnd(players, [true, false, true]);
+    const s = await last(players[1]);
+    await db.query(`update truemask.archives set finished_at = now() - interval '8 days' where id = $1`, [aid(s)]);
+    await rpc('tm_create_room', { p_nickname: 'z', p_gender: 'M', p_mode: 'mixed', p_question_count: 5 });
+    expect(await last(players[1])).toBeNull();
   });
 
   it('GOLD MASK: 가진 사람 본인에게만 최종 결과가 전부 보이고, 다른 사람은 알 수 없다', async () => {
@@ -380,9 +447,6 @@ describe('게임 진행', () => {
     const allowed = new Set(rows.map((r) => r.body));
     for (const q of asked) expect(allowed.has(q)).toBe(true);
 
-    const again = await rpc('tm_restart', auth(players[0]));
-    expect(again.phase).toBe('lobby');
-    expect(again.history).toEqual([]);
   });
 
   it('모드는 시작할 때 참가자 성별 구성으로 자동으로 정해진다', async () => {

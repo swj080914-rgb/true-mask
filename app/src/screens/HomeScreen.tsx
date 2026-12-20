@@ -165,6 +165,9 @@ export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: ()
         loading={game.busy}
       />
       {!game.connected && <Text style={s.offline}>서버에 연결하는 중…</Text>}
+      {game.lastGame && (
+        <Button testID="last-game" kind="secondary" title={COPY.lastGameButton} onPress={game.openLast} />
+      )}
       <LifetimeCard game={game} />
       {onShowGuide && (
         <Button testID="show-guide" kind="secondary" title={COPY.guideReopen} icon={<MaskIcon width={30} />} onPress={onShowGuide} />

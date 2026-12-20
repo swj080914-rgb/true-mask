@@ -8,7 +8,16 @@ import { GenderLine, usePeekFlow } from './GenderPeek';
 import { Mascot, MaskIcon } from '../Mascot';
 import { COPY } from '../copy';
 
-export function FinishedScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
+/**
+ * 최종 결과. 방 안에서 게임이 끝났을 때, 그리고 방을 나간 뒤 홈에서 "직전 게임 결과"를 볼 때(archived) 같이 쓴다.
+ * "한 판 더"는 없다: 끝나면 각자 나가고, 결과는 홈에서 7일 동안 다시 볼 수 있다.
+ */
+export function FinishedScreen({ game, state, archived, onClose }: {
+  game: Game;
+  state: RoomState;
+  archived?: boolean;
+  onClose?: () => void;
+}) {
   const peek = usePeekFlow(game, state);
   // GOLD MASK를 가졌는데 꺼 둔 사람에게는 사라고 하지 않는다 (켜기만 하면 되므로)
   const ownerOff = game.lifetime && !game.lifetimeOn;
@@ -19,7 +28,8 @@ export function FinishedScreen({ game, state, isHost }: { game: Game; state: Roo
     <View style={s.wrap}>
       <View style={s.logo}><Mascot width={120} /></View>
       <Text style={s.title}>MASK OFF</Text>
-      <Text style={s.kr}>가면을 벗을 시간</Text>
+      <Text style={s.kr}>{archived ? COPY.lastGameTitle : '가면을 벗을 시간'}</Text>
+      {archived && state.finishedAt && <Text style={s.sub}>{formatWhen(state.finishedAt)}</Text>}
       <View style={s.quote}>
         <Text style={s.quoteTop}>누가 “예”라고 했을지는</Text>
         <Text style={s.quoteMain}>각자의 상상에 맡길게요 🤫</Text>
@@ -43,14 +53,26 @@ export function FinishedScreen({ game, state, isHost }: { game: Game; state: Roo
 
       {peek.ui}
 
-      {isHost ? (
-        <Button testID="restart" title="새 질문으로 한 판 더" onPress={game.restart} />
+      {archived ? (
+        <Button testID="last-close" title={COPY.lastGameClose} kind="secondary" onPress={() => onClose?.()} />
       ) : (
-        <Text style={s.sub}>방장이 다음 판을 시작할 수 있어요.</Text>
+        <>
+          <Text style={s.sub}>{COPY.lastGameKeep}</Text>
+          <Button testID="leave" title="방 나가기" kind="secondary" onPress={game.leave} />
+        </>
       )}
-      <Button title="방 나가기" kind="ghost" onPress={game.leave} />
     </View>
   );
+}
+
+/** 끝난 시각을 "12월 20일 오후 3:05"처럼 */
+function formatWhen(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const h = d.getHours();
+  const ampm = h < 12 ? '오전' : '오후';
+  const hh = h % 12 === 0 ? 12 : h % 12;
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${ampm} ${hh}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 const s = StyleSheet.create({

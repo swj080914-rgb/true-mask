@@ -52,4 +52,6 @@ export interface RoomState {
   voterCount: number;
   lastResult: QuestionResult | null;
   history: QuestionResult[];
+  /** 직전 게임 보관본에만: 게임이 끝난 시각 */
+  finishedAt?: string;
 }

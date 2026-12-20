@@ -67,9 +67,19 @@ export default function App() {
   // 화면은 서버가 보내주는 방 상태(phase)를 그대로 따라간다
   let screen;
   if (!ready) screen = null;
-  else if (!state) screen = <HomeScreen game={game} onShowGuide={showGuide} />;
+  else if (!state && game.viewingLast && game.lastGame) {
+    // 직전 게임 결과: 같은 최종 결과 화면을 쓰되, 결제·광고는 보관본으로 보낸다
+    screen = (
+      <FinishedScreen
+        game={{ ...game, buyOneGame: game.lastBuyOneGame, peek: game.lastPeek }}
+        state={game.lastGame}
+        archived
+        onClose={game.closeLast}
+      />
+    );
+  } else if (!state) screen = <HomeScreen game={game} onShowGuide={showGuide} />;
   else if (state.phase === 'lobby') screen = <LobbyScreen game={game} state={state} isHost={isHost} />;
-  else if (state.phase === 'finished') screen = <FinishedScreen game={game} state={state} isHost={isHost} />;
+  else if (state.phase === 'finished') screen = <FinishedScreen game={game} state={state} />;
   else screen = <GameScreen game={game} state={state} isHost={isHost} />;
 
   // 배너는 홈 · 대기실 · 최종 결과에만 (투표·결과 공개 중에는 없음). GOLD MASK면 광고 제거.

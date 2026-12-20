@@ -96,6 +96,12 @@ export const COPY = {
   guideSkip: '건너뛰기',
   guideReopen: '게임 방법',
 
+  // ── 직전 게임 결과 (방을 나간 뒤 홈에서 다시 보기, 7일 보관) ──
+  lastGameButton: '직전 게임 결과 다시 보기',
+  lastGameTitle: '직전 게임 결과',
+  lastGameKeep: '방을 나가도 홈에서 7일 동안 다시 볼 수 있어요.',
+  lastGameClose: '홈으로',
+
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
   homeLifetimeBody: '남녀 둘 다 있는지 언제나 보기 (나만) + 광고 제거',
   homeLifetimeBuy: `GOLD MASK 받기 · ${PRICE.lifetime}`,
