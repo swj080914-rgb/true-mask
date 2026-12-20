@@ -89,7 +89,7 @@ create table if not exists truemask.peeks (
   idx int not null,
   primary key (player_id, idx)
 );
-
+-- 질문 목록. 질문 추가·수정은 아래 "질문 데이터" 목록에서 한다 (대시보드에서 추가하면 다시 실행할 때 지워짐). enabled 끄기만 대시보드에서 해도 유지된다.
 -- 질문 목록. 대시보드 Table Editor 에서 추가/수정/비활성화 가능 (앱 재배포 불필요)
 create table if not exists truemask.questions (
   id serial primary key,
