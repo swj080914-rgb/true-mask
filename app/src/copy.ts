@@ -82,7 +82,7 @@ export const COPY = {
   confirmCancel: '취소',
 
   // ── 처음 켰을 때 나오는 게임 설명 (4장). \n 은 줄바꿈 ─────────────
-  // hi: 제목에서 금색으로 강조할 부분, note: 맨 아래 작은 금색 한 줄, warn: 맨 아래 주의 상자
+  // hi: 제목에서 금색으로 강조할 부분, note: 맨 아래 작은 금색 한 줄, warn: 맨 아래 주의 상자 (warnHi 부분은 금색으로 크게)
   guide: [
     { title: '누가 눌렀는지\n아무도 몰라요', hi: '아무도 몰라요', body: `친구 ${MIN_PLAYERS}~${MAX_PLAYERS}명이 한 방에 모여\n질문마다 몰래 “예” 또는 “아니오”를 눌러요.\n내 이름은 어디에도 붙지 않아요.` },
     { title: '“예”의 인원수만\n공개돼요', hi: '인원수', body: '결과엔 몇 명이 “예”라고 했는지만 나와요.\n누가 눌렀는지는 끝까지 비밀이에요.' },
@@ -91,9 +91,10 @@ export const COPY = {
       title: '방금 한 게임,\n다시 볼 수 있어요',
       hi: '다시 볼 수',
       body: '홈 오른쪽 위 ‘직전 게임’ 탭을 누르거나\n왼쪽으로 살짝 밀면 결과가 나와요.\n게임이 끝난 뒤 7일 동안 볼 수 있어요.',
-      warn: '바로 직전 게임 1판만 남아요.\n새 게임을 끝내면 그 전 게임 결과는 사라져요.',
+      warn: '바로 직전 1게임만\n확인할 수 있어요',
+      warnHi: '1게임',
     },
-  ] as { title: string; hi: string; body: string; note?: string; warn?: string }[],
+  ] as { title: string; hi: string; body: string; note?: string; warn?: string; warnHi?: string }[],
   guideDrum: '두구두구…',
   guideAd: '광고 보기',
   guideNext: '다음',

@@ -356,8 +356,18 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {g.note && <Text style={s.note}>✦ {g.note} ✦</Text>}
           {g.warn && (
             <View testID="guide-warn" style={s.warn}>
-              <Text style={s.warnTitle}>주의</Text>
-              <Text style={s.warnText}>{g.warn}</Text>
+              <View style={s.warnBadge}>
+                <Text style={s.warnBadgeText}>주의</Text>
+              </View>
+              <Text style={s.warnText}>
+                {g.warnHi && g.warn.includes(g.warnHi) ? (
+                  <>
+                    {g.warn.slice(0, g.warn.indexOf(g.warnHi))}
+                    <Text style={s.warnHi}>{g.warnHi}</Text>
+                    {g.warn.slice(g.warn.indexOf(g.warnHi) + g.warnHi.length)}
+                  </>
+                ) : g.warn}
+              </Text>
             </View>
           )}
         </Animated.View>
@@ -434,11 +444,13 @@ const s = StyleSheet.create({
   text: { color: C.sub, fontSize: 16, lineHeight: 25, textAlign: 'center', marginTop: 14, fontWeight: '600' },
   note: { color: C.gold, fontSize: 13, fontWeight: '800', marginTop: 14 },
   warn: {
-    marginTop: 16, borderRadius: 14, borderWidth: 2, borderColor: C.goldDark, backgroundColor: '#2A1F3F',
-    paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center', alignSelf: 'stretch',
+    marginTop: 18, borderRadius: 18, borderWidth: 3, borderColor: C.gold, borderBottomWidth: 6, borderBottomColor: C.goldDark,
+    backgroundColor: '#2A1F3F', paddingTop: 12, paddingBottom: 14, paddingHorizontal: 18, alignItems: 'center', alignSelf: 'stretch', gap: 8,
   },
-  warnTitle: { color: C.gold, fontSize: 13, fontWeight: '900', marginBottom: 4 },
-  warnText: { color: C.text, fontSize: 14, lineHeight: 21, fontWeight: '700', textAlign: 'center' },
+  warnBadge: { backgroundColor: C.gold, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 3 },
+  warnBadgeText: { color: '#2A1A00', fontSize: 14, fontWeight: '900', letterSpacing: 1 },
+  warnText: { color: C.text, fontSize: 21, lineHeight: 30, fontWeight: '900', textAlign: 'center', letterSpacing: -0.4 },
+  warnHi: { color: C.gold, fontSize: 25 },
   phone: {
     height: 200, borderRadius: 22, borderWidth: 3, borderColor: C.cardBorder, backgroundColor: C.bg, overflow: 'hidden',
   },
