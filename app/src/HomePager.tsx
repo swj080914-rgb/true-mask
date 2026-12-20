@@ -11,12 +11,12 @@ import { FinishedScreen } from './screens/FinishedScreen';
 import { LastGameTab } from './LastGameTab';
 
 const NATIVE = Platform.OS !== 'web';
-/** 화면 중간쯤(너비의 40%)까지 밀면 진동이 오고, 그 상태에서 손을 떼면 끝까지 넘어간다. 그 전에 떼면 제자리로 */
-const THRESH = 0.4;
+/** 너비의 25%만 밀면 진동이 오고, 그 상태에서 손을 떼면 끝까지 넘어간다. 그 전에 떼면 제자리로 */
+const THRESH = 0.25;
 
 /** 진동 (웹에서는 없음) */
 const buzz = {
-  // 넘어갈 준비가 됐을 때 (중간 지점을 지남): 또렷한 툭
+  // 넘어갈 준비가 됐을 때 (25% 지점을 지남): 또렷한 툭
   arm: () => NATIVE && void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {}),
   // 다시 돌아와서 준비가 풀렸을 때: 가벼운 톡
   disarm: () => NATIVE && void Haptics.selectionAsync().catch(() => {}),
@@ -28,7 +28,7 @@ const buzz = {
  * 홈 + 직전 게임 결과를 옆으로 넘기는 두 장짜리 화면.
  * - 홈을 왼쪽으로 밀면(또는 오른쪽 위 탭을 누르면) 직전 게임 결과가 오른쪽에서 따라 들어온다.
  * - 결과 화면을 오른쪽으로 밀거나 "홈으로"·뒤로 가기를 누르면 돌아간다.
- * - 손가락을 그대로 따라오고, 중간쯤 밀면 툭 하고 진동이 온다. 그때 손을 떼면 끝까지 넘어가고, 그 전에 떼면 돌아온다.
+ * - 손가락을 그대로 따라오고, 4분의 1쯤 밀면 툭 하고 진동이 온다. 그때 손을 떼면 끝까지 넘어가고, 그 전에 떼면 돌아온다.
  *   홈은 살짝 작아지며 어두워지고, 들어오는 화면 가장자리엔 금빛이 돌고, 도착하면 반짝이가 터진다.
  */
 export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideOpen: boolean; onShowGuide: () => void }) {
@@ -83,7 +83,7 @@ export function HomePager({ game, guideOpen, onShowGuide }: { game: Game; guideO
           Animated.spring(armed, { toValue: over ? 1 : 0, friction: 5, tension: 160, useNativeDriver: NATIVE }).start();
         }
       },
-      // 진동이 온 상태(중간 지점을 지남)에서 손을 뗐을 때만 넘어간다
+      // 진동이 온 상태(25% 지점을 지남)에서 손을 뗐을 때만 넘어간다
       onPanResponderRelease: (_, g) => {
         const to = crossed.current ? ((1 - at.current) as 0 | 1) : at.current;
         crossed.current = false;
