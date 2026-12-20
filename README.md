@@ -109,7 +109,15 @@ node --experimental-strip-types design/export-icons.ts
 
 ## 질문 추가·수정
 
-Supabase 대시보드 → Table Editor → 스키마 `truemask` → `questions` 테이블에서 추가·수정합니다. `mode`는 `common`(모든 모드), `mixed`, `male`, `female` 중 하나이고, `enabled`를 끄면 숨겨집니다. 앱을 다시 배포할 필요가 없습니다.
+질문은 `supabase/migrations/0001_true_mask.sql`의 **질문 데이터** 목록(`with seed (mode, body, is_last) as (values …`)이 전부입니다.
+
+1. 목록에 `('common', '나는 … 있다.', false),` 같은 줄을 추가·수정·삭제합니다.
+   - `mode`: `common`(모든 방), `mixed`(남녀가 섞인 방만), `male`(남자만 있는 방), `female`(여자만 있는 방)
+   - 세 번째 값이 `true`면 매 판 마지막에 나오는 고정 질문입니다 (숫자 대신 “예”가 있었는지만 보여줌).
+2. 파일 전체를 Supabase 대시보드 → **SQL Editor**에 붙여넣고 **Run** 합니다. 앱을 다시 배포할 필요는 없습니다.
+
+> ⚠️ **대시보드 Table Editor에서 질문을 직접 추가하지 마세요.** SQL을 다시 실행하면 목록에 없는 질문은 지워집니다.
+> 잠시 숨기기만 할 때는 Table Editor에서 `enabled`를 끄면 됩니다 (다시 실행해도 유지됨).
 
 ## 출시까지 남은 일
 
@@ -118,4 +126,4 @@ Supabase 대시보드 → Table Editor → 스키마 `truemask` → `questions` 
 - [x] 마스코트(웃는 흰 가면) → 앱 아이콘, 로딩 화면, 첫 화면
 - [ ] 개인정보처리방침 페이지 (성별 정보를 받으므로 스토어 심사에 필요)
 - [ ] `eas build` → `eas submit`으로 스토어 제출
-- [ ] 방 만들기 남용 방지 (공개키로 누구나 함수를 부를 수 있으므로, 사용자가 늘면 요청 제한 추가)
+- [x] 방 만들기 남용 방지: 같은 IP에서 10분에 방 만들기 5번, 입장 시도 100번까지 (`truemask.rate_limited`). 버려진 방과 오래된 기록은 자동 정리 (`truemask.sweep`)
