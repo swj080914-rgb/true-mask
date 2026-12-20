@@ -97,7 +97,8 @@ export const COPY = {
   guideReopen: '게임 방법',
 
   // ── 직전 게임 결과 (방을 나간 뒤 홈에서 다시 보기, 7일 보관) ──
-  lastGameButton: '직전 게임 결과 다시 보기',
+  lastGameButton: '직전 게임 결과 보기',
+  lastGameTab: '직전게임', // 홈 왼쪽 가장자리 탭 (한 글자씩 세로로)
   lastGameTitle: '직전 게임 결과',
   lastGameKeep: '방을 나가도 홈에서 7일 동안 다시 볼 수 있어요.',
   lastGameClose: '홈으로',

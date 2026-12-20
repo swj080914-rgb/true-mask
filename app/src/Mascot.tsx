@@ -4,7 +4,7 @@ import { SvgXml } from 'react-native-svg';
 import { mascotSvg, type MascotExpression } from './mascotArt';
 
 /** 움직임 줄이기 설정을 따른다 */
-function useReduceMotion() {
+export function useReduceMotion() {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     let alive = true;
