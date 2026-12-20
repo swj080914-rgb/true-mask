@@ -22,7 +22,7 @@ const TRUTH: Truth[] = [
 ];
 const TOTAL = 6;
 
-/** opened: 광고로 연 질문 번호들, pass: 1회권을 샀거나 GOLD MASK가 켜져 있으면 전부 열림 */
+/** opened: 광고로 연 질문 번호 (한 판에 1개만), pass: 1회권을 샀거나 GOLD MASK가 켜져 있으면 전부 열림 */
 export function demoLastGame(opened: ReadonlySet<number>, pass: RoomState['myPass'], finishedAt: string): RoomState {
   const all = pass !== null;
   const history: QuestionResult[] = TRUTH.map((t, i) => {
@@ -41,6 +41,7 @@ export function demoLastGame(opened: ReadonlySet<number>, pass: RoomState['myPas
     questionCount: TRUTH.length,
     myPass: pass,
     purchase: all || history.every((h) => !h.canPeek) ? 'none' : 'open',
+    adUsed: opened.size > 0,
     phase: 'finished',
     players: [],
     questionIndex: TRUTH.length - 1,

@@ -44,6 +44,8 @@ export interface RoomState {
   myPass: 'lifetime' | 'oneGame' | null;
   /** 내 결제 칸: none 안 보임 / open 살 수 있음 / blocked 방에 한 성별이 1명뿐이라 막힘 */
   purchase: 'none' | 'open' | 'blocked';
+  /** 이번 판에 광고로 이미 질문을 열었는지 (광고는 한 사람당 한 판에 1개만. 나에게만 오는 값) */
+  adUsed?: boolean;
   phase: Phase;
   players: PublicPlayer[];
   questionIndex: number; // 0부터

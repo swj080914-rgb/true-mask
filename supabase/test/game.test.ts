@@ -379,7 +379,7 @@ describe('게임 진행', () => {
     expect(qs(s).every((h: any) => h.yesGenders)).toBe(true);
   });
 
-  it('광고: 최종 결과에서 누구나 광고 1편으로 질문 1개를 본인만 볼 수 있다', async () => {
+  it('광고: 최종 결과에서 누구나 광고 1편으로 질문 1개를 본인만 볼 수 있다 (한 판에 1번)', async () => {
     const { players } = await room(SIX);
     await rpc('tm_start', auth(players[0]));
     await playAll(players, [ONE, BOTH, BOTH, BOTH, BOTH]);
@@ -390,12 +390,29 @@ describe('게임 진행', () => {
     expect(s.history[0].yesGenders).toBe('one');
     expect(s.history[0].canPeek).toBeUndefined();
     expect(qs(s).slice(1).every((h: any) => h.canPeek && !h.yesGenders)).toBe(true);
-    expect(s.purchase).toBe('open'); // 나머지 질문은 또 광고나 1회권으로
+    expect(s.purchase).toBe('open'); // 나머지 질문은 1회권 · GOLD MASK로
+    expect(s.adUsed).toBe(true);
     await expect(rpc('tm_peek', { ...auth(players[4]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/이미 연/);
     await expect(rpc('tm_peek', { ...auth(players[2]), p_idx: 0, p_ad: a })).rejects.toThrow(/이미 사용한 광고/);
     expect((await rpc('tm_sync', auth(players[2]))).history[0].yesGenders).toBeUndefined();
-    s = await rpc('tm_peek', { ...auth(players[4]), p_idx: 3, p_ad: ad() });
-    expect(qs(s).map((h: any) => h.yesGenders ?? null)).toEqual(['one', null, null, 'both']);
+    expect((await rpc('tm_sync', auth(players[2]))).adUsed).toBe(false); // 다른 사람은 아직 쓸 수 있다
+    // 같은 판에서 두 번째 광고는 안 된다 (방에서든 직전 게임에서든)
+    await expect(rpc('tm_peek', { ...auth(players[4]), p_idx: 3, p_ad: ad() })).rejects.toThrow(/한 판에 질문 1개만/);
+    const arch = (await rpc('tm_last_game', auth(players[4]))).roomId;
+    await expect(rpc('tm_last_peek', { ...auth(players[4]), p_archive: arch, p_idx: 3, p_ad: ad() })).rejects.toThrow(/한 판에 질문 1개만/);
+    // 1회권은 광고를 쓴 뒤에도 살 수 있다
+    s = await rpc('tm_unlock_premium', { ...auth(players[4]), p_receipt: receipt() });
+    expect(qs(s).every((h: any) => h.yesGenders)).toBe(true);
+  });
+
+  it('광고: 직전 게임에서 광고를 쓰면 방에서도 같은 판에는 더 못 쓴다', async () => {
+    const { players } = await room(SIX);
+    await rpc('tm_start', auth(players[0]));
+    await playAll(players, [ONE, BOTH, BOTH, BOTH, BOTH]);
+    const arch = (await rpc('tm_last_game', auth(players[1]))).roomId;
+    const l = await rpc('tm_last_peek', { ...auth(players[1]), p_archive: arch, p_idx: 1, p_ad: ad() });
+    expect(l.adUsed).toBe(true);
+    await expect(rpc('tm_peek', { ...auth(players[1]), p_idx: 2, p_ad: ad() })).rejects.toThrow(/한 판에 질문 1개만/);
   });
 
   it('방 구성만으로 답이 뻔한 질문은 팔지 않는다 (산 사람에게는 보인다)', async () => {

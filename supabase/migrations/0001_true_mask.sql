@@ -602,6 +602,8 @@ as $$
                           else coalesce(array_length(r.questions, 1), r.question_count) end,
     'myPass', case when has_pass(r, me) then case when me.lifetime then 'lifetime' else 'oneGame' end end,
     'purchase', purchase_status(r, me),
+    -- 이번 판에 광고로 이미 질문을 열었는지 (광고는 한 사람당 한 판에 1개만)
+    'adUsed', exists (select 1 from peeks k where k.player_id = me.id),
     'phase', r.phase,
     'players', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -679,6 +681,7 @@ as $$
     'myPass', case when a.mode = 'mixed' and not a.lonely then
                 case when p_life then 'lifetime' when st.game_pass then 'oneGame' end end,
     'purchase', archive_purchase(a, st, p_life),
+    'adUsed', exists (select 1 from archive_peeks k where k.archive_id = a.id and k.player_id = st.player_id),
     'phase', 'finished',
     'players', '[]'::jsonb,
     'questionIndex', 0,
@@ -891,7 +894,8 @@ begin
   return state(p.room_id, p.id);
 end $$;
 
--- 보상형 광고를 끝까지 본 참가자 본인에게 질문 하나의 "남녀 섞임"을 보여준다 (누구나, 광고 1편 = 질문 1개).
+-- 보상형 광고를 끝까지 본 참가자 본인에게 질문 하나의 "남녀 섞임"을 보여준다
+-- (누구나, 광고 1편 = 질문 1개, 한 사람당 한 판에 1번. 나머지는 1회권 · GOLD MASK로).
 -- TODO(출시): AdMob 보상형 광고의 서버 확인(SSV) 콜백을 Edge Function 으로 받아 확인하도록 교체
 create or replace function public.tm_peek(p_player uuid, p_secret uuid, p_idx int, p_ad text) returns jsonb
 language plpgsql security definer set search_path = truemask, pg_temp
@@ -906,6 +910,10 @@ begin
   select * into x from results where room_id = r.id and idx = p_idx;
   if not found then perform fail('그런 질문은 없어요.'); end if;
   if exists (select 1 from peeks where player_id = p.id and idx = p_idx) then perform fail('이미 연 질문이에요.'); end if;
+  if exists (select 1 from peeks where player_id = p.id)
+     or exists (select 1 from archive_peeks where archive_id = r.archive_id and player_id = p.id) then
+    perform fail('광고로는 한 판에 질문 1개만 열 수 있어요.');
+  end if;
   if x.gender_hidden then perform fail('한 성별 인원이 너무 적어 익명 보호를 위해 열 수 없어요.'); end if;
   if not x.peekable then perform fail('이 질문은 열 수 없어요.'); end if;
   if not ((select value from config where key = 'allow_mock_premium') = 'true'
@@ -986,7 +994,7 @@ begin
   return archive_state(a, st, lifetime_ok(p_lifetime));
 end $$;
 
--- 직전 게임에서 광고를 보고 질문 하나 열기
+-- 직전 게임에서 광고를 보고 질문 하나 열기 (방에서 광고로 열었든 여기서 열었든 한 판에 1개)
 create or replace function public.tm_last_peek(
   p_player uuid, p_secret uuid, p_archive uuid, p_idx int, p_ad text, p_lifetime text default null
 ) returns jsonb
@@ -1001,6 +1009,9 @@ begin
   if not found then perform fail('그런 질문은 없어요.'); end if;
   if exists (select 1 from archive_peeks where archive_id = p_archive and player_id = p_player and idx = p_idx) then
     perform fail('이미 연 질문이에요.');
+  end if;
+  if exists (select 1 from archive_peeks where archive_id = p_archive and player_id = p_player) then
+    perform fail('광고로는 한 판에 질문 1개만 열 수 있어요.');
   end if;
   if x.gender_hidden then perform fail('한 성별 인원이 너무 적어 익명 보호를 위해 열 수 없어요.'); end if;
   if not x.peekable then perform fail('이 질문은 열 수 없어요.'); end if;
