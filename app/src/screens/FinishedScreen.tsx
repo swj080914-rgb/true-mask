@@ -7,6 +7,7 @@ import { PremiumCard } from './PremiumCard';
 import { GenderLine, usePeekFlow } from './GenderPeek';
 import { Mascot, MaskIcon } from '../Mascot';
 import { COPY } from '../copy';
+import { DEMO_ROOM_ID } from '../demoLastGame';
 
 /**
  * 최종 결과. 방 안에서 게임이 끝났을 때, 그리고 방을 나간 뒤 홈에서 "직전 게임 결과"를 볼 때(archived) 같이 쓴다.
@@ -30,6 +31,7 @@ export function FinishedScreen({ game, state, archived, onClose }: {
       <Text style={s.title}>MASK OFF</Text>
       <Text style={s.kr}>{archived ? COPY.lastGameTitle : '가면을 벗을 시간'}</Text>
       {archived && state.finishedAt && <Text style={s.sub}>{formatWhen(state.finishedAt)}</Text>}
+      {archived && state.roomId === DEMO_ROOM_ID && <Text testID="demo-tag" style={s.sub}>{COPY.lastGameDemo}</Text>}
       <View style={s.quote}>
         <Text style={s.quoteTop}>누가 “예”라고 했을지는</Text>
         <Text style={s.quoteMain}>각자의 상상에 맡길게요 🤫</Text>

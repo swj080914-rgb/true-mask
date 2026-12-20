@@ -103,6 +103,7 @@ export const COPY = {
   lastGameTitle: '직전 게임 결과',
   lastGameKeep: '방을 나가도 홈에서 7일 동안 다시 볼 수 있어요.',
   lastGameClose: '홈으로',
+  lastGameDemo: '🧪 테스트용 샘플 (개발·미리보기에서만 보여요)',
 
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
   homeLifetimeBody: '남녀 둘 다 있는지 언제나 보기 (나만) + 광고 제거',

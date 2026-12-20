@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import type { Gender, Mode, RoomState } from './protocol';
 import * as purchases from './purchases';
+import { DEMO_LAST_AVAILABLE, DEMO_ROOM_ID, demoLastGame } from './demoLastGame';
 
 /** 접속 중 표시를 유지하고 상태를 맞추기 위해 이 간격으로 서버에 신호를 보낸다 */
 const HEARTBEAT_MS = 8000;
@@ -84,6 +85,8 @@ export function useGame(): Game {
   const lastSeatRef = useRef<{ playerId: string; secret: string } | null>(null);
   const [lastGame, setLastGame] = useState<RoomState | null>(null);
   const [viewingLast, setViewingLast] = useState(false);
+  /** 테스트용 샘플 직전 게임에서 연 것들 (서버 없이 이 폰에서만) */
+  const demoRef = useRef({ opened: new Set<number>(), oneGame: false, finishedAt: new Date(Date.now() - 2 * 3600_000).toISOString() });
 
   useEffect(() => {
     void Promise.all([purchases.hasLifetime(), purchases.isLifetimeOn()]).then(([owned, on]) => {
@@ -177,21 +180,35 @@ export function useGame(): Game {
     }
     const seat = lastSeatRef.current;
     const args = lastArgs();
-    if (!seat || !args) return setLastGame(null);
+    if (!seat || !args) return setLastGame(demoOrNull());
     const r = await rpc<RoomState | null>('tm_last_game', args, { silent: true });
     if (!r.ok || lastSeatRef.current !== seat) return;
-    setLastGame(r.data);
+    setLastGame(r.data ?? demoOrNull());
     if (!r.data) {
       lastSeatRef.current = null;
-      setViewingLast(false);
+      if (!DEMO_LAST_AVAILABLE) setViewingLast(false);
       void AsyncStorage.removeItem(LAST_KEY).catch(() => {});
     }
   }, [rpc]);
+
+  /** 테스트 빌드에서 진짜 직전 게임이 없으면 샘플을 보여준다 (정식 빌드에서는 null) */
+  const demoOrNull = () => {
+    if (!DEMO_LAST_AVAILABLE) return null;
+    const d = demoRef.current;
+    const pass = lifetimeRef.current ? 'lifetime' : d.oneGame ? 'oneGame' : null;
+    return demoLastGame(d.opened, pass, d.finishedAt);
+  };
+  const isDemo = (g: RoomState | null) => g?.roomId === DEMO_ROOM_ID;
 
   /** 직전 게임 결제·광고 호출 */
   const lastAct = async (fn: string, extra: Record<string, unknown>) => {
     const args = lastArgs();
     const g = lastGame;
+    if (isDemo(g)) {
+      if (fn === 'tm_last_peek') demoRef.current.opened.add(extra.p_idx as number);
+      setLastGame(demoOrNull());
+      return true;
+    }
     if (!args || !g) return false;
     const r = await rpc<RoomState>(fn, { ...args, p_archive: g.roomId, ...extra });
     if (r.ok) setLastGame(r.data);
@@ -382,6 +399,12 @@ export function useGame(): Game {
     closeLast: () => setViewingLast(false),
     lastBuyOneGame: async () => {
       // 결제창을 띄우기 직전에 최신 상태를 확인: 이미 열려 있거나 막혔으면 결제하지 않는다
+      if (isDemo(lastGame)) {
+        if (lastGame?.purchase !== 'open' || !(await purchases.buyOneGame())) return false;
+        demoRef.current.oneGame = true;
+        setLastGame(demoOrNull());
+        return true;
+      }
       const args = lastArgs();
       if (!args || !lastGame) return false;
       const r = await rpc<RoomState | null>('tm_last_game', args);

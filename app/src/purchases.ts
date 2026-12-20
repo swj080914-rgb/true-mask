@@ -20,7 +20,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * Vercel 미리보기 주소(브랜치마다 생기는 …-git-….vercel.app)인지.
  * 미리보기에서는 웹에서도 가짜 결제·가짜 광고로 새 화면을 시험할 수 있게 한다 (정식 웹 주소에서는 꺼짐).
  */
-const IS_PREVIEW_WEB =
+export const IS_PREVIEW_WEB =
   Platform.OS === 'web' &&
   typeof window !== 'undefined' &&
   /-git-.*\.vercel\.app$/.test(window.location?.hostname ?? '');
