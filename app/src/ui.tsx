@@ -179,30 +179,6 @@ export function ModeIcon({ mode, size = 40 }: { mode: Mode; size?: number }) {
   );
 }
 
-const MODE_GUIDE: { mode: Mode; when: string }[] = [
-  { mode: 'male', when: '모두 남자면' },
-  { mode: 'female', when: '모두 여자면' },
-  { mode: 'mixed', when: '남녀 함께면' },
-];
-
-/** 성별 구성에 따라 모드가 자동으로 정해진다는 안내 */
-export function ModeGuide({ active }: { active?: Mode }) {
-  return (
-    <View style={s.guideRow}>
-      {MODE_GUIDE.map((g) => {
-        const on = active === g.mode;
-        return (
-          <View key={g.mode} style={[s.guideItem, on && s.guideOn, active && !on && { opacity: 0.4 }]}>
-            <ModeIcon mode={g.mode} size={34} />
-            <Text style={s.guideWhen}>{g.when}</Text>
-            <Text style={s.guideMode}>{MODE_LABEL[g.mode]} 질문</Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 /** 밤하늘 별 배경 (위치는 고정값이라 화면이 바뀌어도 흔들리지 않는다) */
 const STARS = Array.from({ length: 42 }, (_, i) => {
   const r = (n: number) => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
@@ -239,14 +215,6 @@ const s = StyleSheet.create({
   segItemTall: { minHeight: 86, paddingVertical: 10 },
   segText: { color: C.sub, fontSize: 15, fontWeight: '700' },
   segTextOn: { color: C.text, fontWeight: '800' },
-  guideRow: { flexDirection: 'row', gap: 8 },
-  guideItem: {
-    flex: 1, alignItems: 'center', backgroundColor: C.inset, borderRadius: 16, paddingVertical: 12,
-    paddingHorizontal: 4, borderWidth: 2, borderColor: C.cardBorder,
-  },
-  guideOn: { borderColor: C.gold, backgroundColor: C.accentDim },
-  guideWhen: { color: C.sub, fontSize: 12, fontWeight: '700' },
-  guideMode: { color: C.text, fontSize: 14, fontWeight: '900', marginTop: 2 },
   label: { color: C.sub, fontSize: 13, fontWeight: '800', marginBottom: 10, marginTop: 6, letterSpacing: 0.3 },
   glowTop: {
     position: 'absolute', top: -160, alignSelf: 'center', width: 420, height: 420, borderRadius: 210,
