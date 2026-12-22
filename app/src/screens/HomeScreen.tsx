@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type Gender } from '../protocol';
-import { Button, C, Card, Character, DISPLAY_FONT, Label, ModeGuide, Segmented } from '../ui';
+import { Button, C, Card, Character, DISPLAY_FONT, Label, Segmented } from '../ui';
 import { Mascot, MaskIcon } from '../Mascot';
 import { COPY } from '../copy';
 import { PURCHASES_AVAILABLE } from '../purchases';
@@ -121,9 +121,6 @@ export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: ()
           value={gender}
           onChange={setGender}
         />
-        <View style={{ marginTop: 12 }}>
-          <ModeGuide />
-        </View>
         <LockHint style={{ marginTop: 10 }}>성별은 다른 사람에게 보이지 않아요.</LockHint>
       </Card>
 
