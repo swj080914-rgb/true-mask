@@ -405,6 +405,27 @@ describe('게임 진행', () => {
     expect(qs(s).every((h: any) => h.yesGenders)).toBe(true);
   });
 
+  it('방에서 광고·1회권으로 연 것은 방을 나간 뒤 직전 게임에도 그대로 남는다', async () => {
+    const { players } = await room(SIX);
+    await rpc('tm_start', auth(players[0]));
+    await playAll(players, [ONE, BOTH, BOTH, BOTH, BOTH]);
+    await rpc('tm_peek', { ...auth(players[1]), p_idx: 0, p_ad: ad() });
+    await rpc('tm_unlock_premium', { ...auth(players[2]), p_receipt: receipt() });
+    await rpc('tm_leave', auth(players[1]));
+    await rpc('tm_leave', auth(players[2]));
+    // 광고로 연 사람: 그 질문 1개만 열려 있고, 광고는 이미 쓴 상태. 나머지는 1회권으로 살 수 있다
+    const a = await rpc('tm_last_game', auth(players[1]));
+    expect(a.history[0].yesGenders).toBe('one');
+    expect(a.history.filter((h: any) => h.yesGenders)).toHaveLength(1);
+    expect(a.adUsed).toBe(true);
+    expect(a.purchase).toBe('open');
+    // 1회권을 산 사람: 전부 열려 있고 다시 사라고 하지 않는다
+    const b = await rpc('tm_last_game', auth(players[2]));
+    expect(b.myPass).toBe('oneGame');
+    expect(b.purchase).toBe('none');
+    expect(qs(b).every((h: any) => h.yesGenders)).toBe(true);
+  });
+
   it('광고: 직전 게임에서 광고를 쓰면 방에서도 같은 판에는 더 못 쓴다', async () => {
     const { players } = await room(SIX);
     await rpc('tm_start', auth(players[0]));
