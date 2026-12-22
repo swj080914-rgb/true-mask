@@ -100,8 +100,7 @@ const s = StyleSheet.create({
 const LOCK_IMG = require('../assets/lock.png');
 
 /**
- * 결제 전에 보여주는 주의 문구: 본 건 혼자만 알고 있어 달라는 부탁 +
- * 남자나 여자가 1명뿐인 방에선 (GOLD MASK도) 작동하지 않는다는 안내.
+ * 결제 전에 보여주는 주의 문구: 본 결과는 혼자만 알고 있어 달라는 부탁.
  */
 export function SecretNotice() {
   return (
@@ -111,7 +110,6 @@ export function SecretNotice() {
         <Text style={n.title}>{COPY.secretTitle}</Text>
       </View>
       <Text style={n.body}>{COPY.secretBody}</Text>
-      <Text testID="secret-limit" style={n.limit}>{COPY.secretLimit}</Text>
     </View>
   );
 }
@@ -125,5 +123,4 @@ const n = StyleSheet.create({
   lock: { width: 14, height: 14 * (88 / 76) },
   title: { color: C.gold, fontSize: 14, fontWeight: '900' },
   body: { color: C.text, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6, fontWeight: '700' },
-  limit: { color: C.sub, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 6 },
 });

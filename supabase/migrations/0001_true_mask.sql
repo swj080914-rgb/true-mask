@@ -166,6 +166,8 @@ create table if not exists truemask.archive_peeks (
 );
 -- 방에서 지금 보여주는 최종 결과의 보관본
 alter table truemask.rooms add column if not exists archive_id uuid references truemask.archives (id) on delete set null;
+-- 게임이 끝나는 순간 방에 남자나 여자가 1명뿐이었는지. 그 뒤에 누가 나가도 바뀌지 않는다 (결제·광고 막기에 쓴다)
+alter table truemask.rooms add column if not exists lonely boolean not null default false;
 
 -- 앱이 Realtime 으로 구독하는 유일한 테이블. 방 id 와 버전 숫자만 있다.
 create table if not exists public.tm_room_signals (
@@ -321,7 +323,7 @@ create or replace function truemask.reset_lobby(p_room uuid) returns void
 language plpgsql set search_path = truemask, pg_temp
 as $$
 begin
-  update rooms set phase = 'lobby', questions = '{}', question_index = 0, archive_id = null where id = p_room;
+  update rooms set phase = 'lobby', questions = '{}', question_index = 0, archive_id = null, lonely = false where id = p_room;
   delete from votes where room_id = p_room;
   delete from results where room_id = p_room;
   -- 1회권과 광고로 연 질문은 "이번 판"에만 적용되므로 새 판을 위해 대기실로 돌아가면 꺼진다
@@ -555,7 +557,7 @@ as $$
     when r.mode <> 'mixed' or r.phase <> 'finished' then 'none'
     -- 방에 남자나 여자가 1명뿐이면 그 사람 답이 드러날 수 있으므로 결제 자체를 막는다.
     -- GOLD MASK를 가진 사람에게도 'blocked'를 보내서 이번 판은 안 된다고 알려준다.
-    when lonely_gender(r) then 'blocked'
+    when r.lonely then 'blocked'
     when has_pass(r, p) then 'none'
     -- 열어 볼 만한 질문이 하나도 없으면(예: 전부 "예" / 전부 "아니오") 팔지 않는다. 돈 내고 볼 게 없으므로.
     when not exists (select 1 from results x where x.room_id = r.id and x.peekable) then 'none'
@@ -640,7 +642,7 @@ declare
   a uuid;
 begin
   select * into r from rooms where id = p_room;
-  insert into archives (mode, lonely) values (r.mode, lonely_gender(r)) returning id into a;
+  insert into archives (mode, lonely) values (r.mode, r.lonely) returning id into a;
   insert into archive_results (archive_id, idx, question, yes, total, yes_genders, peekable, gender_hidden, masked)
     select a, idx, question, yes, total, yes_genders, peekable, gender_hidden, masked
     from results where room_id = p_room;
@@ -763,14 +765,14 @@ begin
   select * into r from rooms where code = upper(btrim(coalesce(p_code, ''))) for update;
   if not found then
     -- 예외로 끝내면 위의 시도 기록까지 취소되므로, 결과로 에러를 돌려준다 (코드 무작위 대입 방지)
-    return jsonb_build_object('error', '그런 방 코드는 없어요.');
+    return jsonb_build_object('error', '해당 코드는 존재하지 않아요.');
   end if;
   if nick is null then perform fail('닉네임을 1~12자로 입력해 주세요.'); end if;
   if p_gender is null or p_gender not in ('M', 'F') then perform fail('성별을 선택해 주세요.'); end if;
 
   perform cleanup(r.id);
   select * into r from rooms where id = r.id;
-  if not found then perform fail('그런 방 코드는 없어요.'); end if;
+  if not found then perform fail('해당 코드는 존재하지 않아요.'); end if;
   if r.phase <> 'lobby' then perform fail('이미 게임이 시작된 방이에요.'); end if;
   if (select count(*) from players where room_id = r.id) >= 12 then
     perform fail('방이 꽉 찼어요. (최대 12명)');
@@ -1120,7 +1122,7 @@ declare
 begin
   if r.phase <> 'reveal' then perform fail('결과 공개 후에 넘어갈 수 있어요.'); end if;
   if r.question_index + 1 >= coalesce(array_length(r.questions, 1), 0) then
-    update rooms set phase = 'finished' where id = r.id;
+    update rooms set phase = 'finished', lonely = lonely_gender(r) where id = r.id;
     perform archive_game(r.id);
   else
     update rooms set question_index = question_index + 1 where id = r.id;
