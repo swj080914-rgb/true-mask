@@ -47,10 +47,17 @@ export const COPY = {
   payOneGameName: '이번 판 전부 보기',
   payOneGameDesc: '이번 판 모든 질문의 “예”에 남녀가 둘 다 있는지 나만 볼 수 있어요.',
   payLifetimeName: 'GOLD MASK',
-  payLifetimeDesc: '앞으로 모든 혼성 게임에서 최종 결과를 나만 전부 볼 수 있어요. 광고도 사라져요.',
-  // 결제 전 주의 문구 (GOLD MASK·이번 판 전부 보기 공통). 줄바꿈은 단어 중간에서 끊기지 않게 직접 넣었어요.
+  payLifetimeDesc: '앞으로 모든 혼성 게임에서 최종 결과를\n나만 전부 볼 수 있어요. 광고도 사라져요.',
+  payRestore: '구매 복원', // GOLD MASK에만 나와요
+  payRestoreNone: '복원할 구매가 없어요.',
+  // 결제 전 주의 문구. GOLD MASK 결제창에는 secretBody 한 줄만 나와요.
   secretTitle: '결과는 나만 알고 있기',
   secretBody: '본 결과는 아무에게도 말하지 말아 주세요.',
+  // 한 성별이 한 명뿐인 방에선 안 된다는 안내 (GOLD MASK 결제창 · 게임 설명 3장). lonelyHi 부분은 금색
+  lonelyOk: '작동해요', // 남자 2명 + 여자 2명 그림 아래
+  lonelyNo: '작동 안 해요', // 남자 3명 + 여자 1명 그림 아래
+  lonelyText: '단, 남자 또는 여자가 한 명뿐인 방에선\n작동하지 않아요.',
+  lonelyHi: '한 명뿐인 방',
   // 게임 중 알림 (화면 위에 5초 동안)
   noticeNowHost: '👑 방장이 자리를 비워서\n이제 내가 방장이에요',
   noticeBackToLobby: '인원이 3명보다 적어져서\n대기실로 돌아왔어요',
@@ -84,10 +91,11 @@ export const COPY = {
 
   // ── 처음 켰을 때 나오는 게임 설명 (4장). \n 은 줄바꿈 ─────────────
   // hi: 제목에서 금색으로 강조할 부분, note: 맨 아래 작은 금색 한 줄, warn: 맨 아래 주의 상자 (warnHi 부분은 금색으로 크게)
+  // lonely: true 면 맨 아래에 "한 명뿐인 방" 그림 안내 (글자는 위 lonelyText)
   guide: [
     { title: '누가 눌렀는지\n아무도 몰라요', hi: '아무도 몰라요', body: `친구 ${MIN_PLAYERS}~${MAX_PLAYERS}명이 한 방에 모여\n질문마다 몰래 “예” 또는 “아니오”를 눌러요.\n내 이름은 어디에도 붙지 않아요.` },
     { title: '“예”의 인원수만\n공개돼요', hi: '인원수', body: '결과엔 몇 명이 “예”라고 했는지만 나와요.\n누가 눌렀는지는 끝까지 비밀이에요.' },
-    { title: '“예”에 남녀가\n둘 다 있을까?', hi: '남녀', body: '게임이 끝나면 광고나 GOLD MASK로\n나만 몰래 볼 수 있어요.', note: '내가 봤는지는 아무도 몰라요' },
+    { title: '“예”에 남녀가\n둘 다 있을까?', hi: '남녀', body: '게임이 끝나면 광고나 GOLD MASK로\n나만 몰래 볼 수 있어요.', note: '내가 봤는지는 아무도 몰라요', lonely: true },
     {
       title: '방금 한 게임,\n다시 볼 수 있어요',
       hi: '다시 볼 수',
@@ -95,7 +103,7 @@ export const COPY = {
       warn: '바로 직전 게임만 확인할 수 있어요',
       warnHi: '직전 게임',
     },
-  ] as { title: string; hi: string; body: string; note?: string; warn?: string; warnHi?: string }[],
+  ] as { title: string; hi: string; body: string; note?: string; warn?: string; warnHi?: string; lonely?: boolean }[],
   guideDrum: '두구두구…',
   guideAd: '광고 보기',
   guideNext: '다음',
@@ -113,9 +121,6 @@ export const COPY = {
   lastGameDemo: '🧪 테스트용 샘플 (개발·미리보기에서만 보여요)',
 
   // ── 홈 화면: 평생권 (이름: GOLD MASK) ──────────────────────────
-  homeLifetimeBody: '남녀 둘 다 있는지 언제나 보기 (나만) + 광고 제거',
-  homeLifetimeBuy: `GOLD MASK 받기 · ${PRICE.lifetime}`,
-  homeRestore: '구매 복원',
-  homeRestoreNone: '복원할 구매가 없어요.',
+  // 누르면 최종 결과와 똑같은 결제 확인 화면이 떠요 (글자는 위 "결제 확인 화면"). 웹에서는 결제 대신 이 한 줄이 나와요
   homeAppOnly: 'GOLD MASK는 트루 마스크 앱에서 받을 수 있어요.',
 };

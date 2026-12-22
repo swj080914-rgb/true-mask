@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Button, C, Character, DISPLAY_FONT, StarField } from './ui';
+import { Button, C, Character, DISPLAY_FONT, Highlight, StarField } from './ui';
 import { COPY } from './copy';
+import { LonelyNotice } from './GoldMask';
 import { Burst, usePop } from './fx';
 
 const SEEN_KEY = 'truemask.guideSeen';
@@ -255,22 +256,6 @@ function LastArt() {
 
 const ARTS = [VoteArt, CountArt, GenderArt, LastArt];
 
-/** 제목에서 hi 부분만 금색으로 */
-function Title({ text, hi }: { text: string; hi: string }) {
-  const at = text.indexOf(hi);
-  return (
-    <Text style={s.title} accessibilityRole="header">
-      {at < 0 ? text : (
-        <>
-          {text.slice(0, at)}
-          <Text style={{ color: C.gold }}>{hi}</Text>
-          {text.slice(at + hi.length)}
-        </>
-      )}
-    </Text>
-  );
-}
-
 /** 처음 켰을 때 한 번 나오는 4장짜리 게임 설명. 홈의 "게임 방법"으로 다시 볼 수 있다. */
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const insets = useSafeAreaInsets();
@@ -279,6 +264,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const text = useRef(new Animated.Value(0)).current;
   const halo = useRef(new Animated.Value(0)).current;
   const last = page === COPY.guide.length - 1;
+  // 세로가 짧은 폰(아이폰 SE 등)에서는 그림과 제목을 줄여 맨 아래 안내까지 한 화면에 들어오게 한다
+  const short = useWindowDimensions().height - insets.top - insets.bottom < 680;
+  const zoom = short ? 0.8 : 1;
 
   // 장이 바뀔 때: 그림이 오른쪽에서 튀어 들어오고, 글이 뒤따라 올라온다
   useEffect(() => {
@@ -322,8 +310,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </Pressable>
         )}
       </View>
-      <View style={s.body}>
-        <View style={s.art}>
+      {/* 작은 폰이나 큰 글씨 설정에서 다 안 들어가면 스크롤된다 */}
+      <ScrollView key={page} style={s.scroll} contentContainerStyle={s.body} alwaysBounceVertical={false}>
+        <View style={[s.art, { minHeight: (g.lonely ? 170 : 230) * zoom }, (g.lonely || short) && { marginBottom: 16 }]}>
           <Animated.View
             pointerEvents="none"
             style={[
@@ -331,17 +320,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               last && { backgroundColor: C.gold },
               {
                 opacity: halo.interpolate({ inputRange: [0, 1], outputRange: [0.14, 0.3] }),
-                transform: [{ scale: halo.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.12] }) }],
+                transform: [{ scale: halo.interpolate({ inputRange: [0, 1], outputRange: short ? [0.6, 0.73] : [0.9, 1.12] }) }],
               },
             ]}
           />
           <Animated.View
-            key={page}
             style={{
+              marginVertical: short ? -20 : 0, // 줄여 그린 만큼 자리도 줄인다
               opacity: enter.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
               transform: [
                 { translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) },
-                { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) },
+                { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.8 * zoom, zoom] }) },
               ],
             }}
           >
@@ -351,27 +340,24 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <Animated.View
           style={{ alignItems: 'center', opacity: text, transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}
         >
-          <Title text={g.title} hi={g.hi} />
-          <Text style={s.text}>{g.body}</Text>
-          {g.note && <Text style={s.note}>✦ {g.note} ✦</Text>}
+          <Text style={[s.title, short && s.titleShort]} accessibilityRole="header">
+            <Highlight text={g.title} hi={g.hi} />
+          </Text>
+          <Text style={[s.text, short && s.tight]}>{g.body}</Text>
+          {g.note && <Text style={[s.note, short && s.tight]}>✦ {g.note} ✦</Text>}
           {g.warn && (
             <View testID="guide-warn" style={s.warn}>
               <View style={s.warnBadge}>
                 <Text style={s.warnBadgeText}>주의</Text>
               </View>
               <Text style={s.warnText}>
-                {g.warnHi && g.warn.includes(g.warnHi) ? (
-                  <>
-                    {g.warn.slice(0, g.warn.indexOf(g.warnHi))}
-                    <Text style={s.warnHi}>{g.warnHi}</Text>
-                    {g.warn.slice(g.warn.indexOf(g.warnHi) + g.warnHi.length)}
-                  </>
-                ) : g.warn}
+                <Highlight text={g.warn} hi={g.warnHi} style={s.warnHi} />
               </Text>
             </View>
           )}
+          {g.lonely && <LonelyNotice style={[s.lonely, short && s.tight]} />}
         </Animated.View>
-      </View>
+      </ScrollView>
       <View style={s.bottom}>
         <View style={s.dots}>
           {COPY.guide.map((_, i) => (
@@ -393,11 +379,14 @@ const s = StyleSheet.create({
   wrap: { backgroundColor: C.bg, paddingHorizontal: 24, zIndex: 90 },
   top: {
     height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 480, alignSelf: 'center',
+    zIndex: 1, // 아래 스크롤 영역이 이 줄 뒤까지 올라오므로 "건너뛰기"가 눌리게 위에 둔다
   },
   step: { fontFamily: DISPLAY_FONT, color: C.sub, fontSize: 18, letterSpacing: 2 },
   skip: { color: C.sub, fontSize: 15, fontWeight: '700' },
-  body: { flex: 1, alignItems: 'center', justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },
-  art: { minHeight: 230, alignItems: 'center', justifyContent: 'center', marginBottom: 26, alignSelf: 'stretch' },
+  // 옆 여백과 맨 윗줄 뒤까지 넓혀 둔다: 튀어 들어오는 그림과 뒤의 빛이 잘려 보이지 않게
+  scroll: { flex: 1, marginHorizontal: -24, marginTop: -40 },
+  body: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 40 },
+  art: { alignItems: 'center', justifyContent: 'center', marginBottom: 26, alignSelf: 'stretch' },
   halo: { position: 'absolute', width: 280, height: 280, borderRadius: 140, backgroundColor: C.accent },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pill: { minWidth: 116, height: 66, borderRadius: 22, borderBottomWidth: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
@@ -441,6 +430,8 @@ const s = StyleSheet.create({
   optText: { color: C.text, fontSize: 12, fontWeight: '900' },
   or: { color: C.sub, fontSize: 11, fontWeight: '800' },
   title: { color: C.text, fontSize: 30, fontWeight: '900', textAlign: 'center', letterSpacing: -0.6, lineHeight: 38 },
+  titleShort: { fontSize: 26, lineHeight: 33 },
+  tight: { marginTop: 8 },
   text: { color: C.sub, fontSize: 16, lineHeight: 25, textAlign: 'center', marginTop: 14, fontWeight: '600' },
   note: { color: C.gold, fontSize: 13, fontWeight: '800', marginTop: 14 },
   warn: {
@@ -450,7 +441,8 @@ const s = StyleSheet.create({
   warnBadge: { backgroundColor: C.gold, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 1 },
   warnBadgeText: { color: '#2A1A00', fontSize: 12, fontWeight: '900', letterSpacing: 1 },
   warnText: { color: C.text, fontSize: 16, lineHeight: 22, fontWeight: '900', textAlign: 'center', letterSpacing: -0.3 },
-  warnHi: { color: C.gold, fontSize: 19 },
+  warnHi: { fontSize: 19 },
+  lonely: { width: 300, marginTop: 14 }, // 위 그림 카드와 같은 너비
   phone: {
     height: 200, borderRadius: 22, borderWidth: 3, borderColor: C.cardBorder, backgroundColor: C.bg, overflow: 'hidden',
   },

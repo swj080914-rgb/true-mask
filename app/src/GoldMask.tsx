@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Game } from './useGame';
-import { Button, C } from './ui';
+import { Button, C, Character, Highlight } from './ui';
 import { COPY } from './copy';
 
 const ON_IMG = require('../assets/gold-mask.png');
@@ -101,8 +101,17 @@ const LOCK_IMG = require('../assets/lock.png');
 
 /**
  * 결제 전에 보여주는 주의 문구: 본 결과는 혼자만 알고 있어 달라는 부탁.
+ * compact 면 상자 없이 한 줄로 (다른 안내가 더 중요한 GOLD MASK 결제창)
  */
-export function SecretNotice() {
+export function SecretNotice({ compact }: { compact?: boolean }) {
+  if (compact) {
+    return (
+      <View testID="secret-notice" style={[n.row, n.line]}>
+        <Image source={LOCK_IMG} style={n.lock} />
+        <Text style={n.lineText}>{COPY.secretBody}</Text>
+      </View>
+    );
+  }
   return (
     <View testID="secret-notice" style={n.box}>
       <View style={n.row}>
@@ -123,4 +132,53 @@ const n = StyleSheet.create({
   lock: { width: 14, height: 14 * (88 / 76) },
   title: { color: C.gold, fontSize: 14, fontWeight: '900' },
   body: { color: C.text, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6, fontWeight: '700' },
+  line: { justifyContent: 'center', marginTop: 12 },
+  lineText: { color: C.sub, fontSize: 13 },
+});
+
+/**
+ * 한 성별이 한 명뿐인 방에서는 남녀 섞임을 볼 수 없다는 안내 (그 사람 답이 드러나므로 서버가 막는다).
+ * 되는 방과 안 되는 방을 그림으로 나란히 보여준다. GOLD MASK 결제창과 게임 설명 3장이 같이 쓴다.
+ */
+export function LonelyNotice({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <View testID="lonely-notice" style={style}>
+      <View style={l.rooms}>
+        <RoomExample men={2} women={2} ok />
+        <RoomExample men={3} women={1} />
+      </View>
+      <Text style={l.text}>
+        <Highlight text={COPY.lonelyText} hi={COPY.lonelyHi} />
+      </Text>
+    </View>
+  );
+}
+
+function RoomExample({ men, women, ok }: { men: number; women: number; ok?: boolean }) {
+  const label = ok ? COPY.lonelyOk : COPY.lonelyNo;
+  const color = ok ? C.yes : C.no;
+  return (
+    <View accessible accessibilityLabel={`남자 ${men}명, 여자 ${women}명인 방: ${label}`} style={[l.room, { borderColor: color }]}>
+      <View style={l.crew}>
+        {Array.from({ length: men + women }, (_, i) => {
+          const kind = i < men ? 'male' : 'female';
+          return (
+            <View key={i} style={i > 0 && l.overlap}>
+              <Character kind={kind} color={C[kind]} size={32} ring={C.inset} />
+            </View>
+          );
+        })}
+      </View>
+      <Text style={[l.label, { color }]}>{label}</Text>
+    </View>
+  );
+}
+
+const l = StyleSheet.create({
+  rooms: { flexDirection: 'row', gap: 8 },
+  room: { flex: 1, alignItems: 'center', paddingTop: 9, paddingBottom: 7, borderRadius: 16, borderWidth: 2, backgroundColor: C.inset },
+  crew: { flexDirection: 'row' },
+  overlap: { marginLeft: -6 },
+  label: { fontSize: 14, fontWeight: '900', marginTop: 4 },
+  text: { color: C.text, fontSize: 16, lineHeight: 23, fontWeight: '900', textAlign: 'center', letterSpacing: -0.3, marginTop: 10 },
 });
