@@ -110,7 +110,7 @@ describe('게임 진행', () => {
 
   it('없는 코드, 중복 닉네임은 입장 실패', async () => {
     const { code } = await room(['M']);
-    expect((await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' })).error).toMatch(/없어요/);
+    expect((await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' })).error).toMatch(/존재하지 않아요/);
     await expect(rpc('tm_join_room', { p_code: code, p_nickname: 'p0', p_gender: 'M' })).rejects.toThrow(/닉네임/);
   });
 
@@ -238,6 +238,18 @@ describe('게임 진행', () => {
     expect(qs(s).some((h: any) => h.canPeek)).toBe(false);
     await expect(rpc('tm_unlock_premium', { ...auth(players[0]), p_receipt: receipt() })).rejects.toThrow(/1명뿐/);
     await expect(rpc('tm_peek', { ...auth(players[0]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/1명뿐/);
+  });
+
+  it('게임이 끝난 뒤 친구들이 나가서 한 성별이 1명이 되어도 결제는 막히지 않는다', async () => {
+    const { players } = await room(SIX); // 남 0,2,4 / 여 1,3,5
+    await rpc('tm_start', auth(players[0]));
+    await playAll(players, [BOTH, BOTH, BOTH, BOTH, BOTH]);
+    await rpc('tm_leave', auth(players[3]));
+    await rpc('tm_leave', auth(players[5])); // 방에 여자 1명만 남음
+    const s = await rpc('tm_sync', auth(players[1]));
+    expect(s.purchase).toBe('open');
+    const t = await rpc('tm_unlock_premium', { ...auth(players[1]), p_receipt: receipt() });
+    expect(t.myPass).toBe('oneGame');
   });
 
   it('한 성별이 1명뿐인 방은 GOLD MASK가 있어도 아무것도 보이지 않는다', async () => {
@@ -732,7 +744,7 @@ describe('남용 방지 / 정리', () => {
     const ip = `192.0.2.${Math.floor(Math.random() * 250)}`;
     for (let i = 0; i < 100; i++) {
       const r = await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' }, ip);
-      expect(r.error).toMatch(/없어요/);
+      expect(r.error).toMatch(/존재하지 않아요/);
     }
     await expect(rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' }, ip)).rejects.toThrow(/너무 많아요/);
   });
