@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text } from 'react-native';
 import type { Game } from '../useGame';
 import type { RoomState } from '../protocol';
 import { Button, C } from '../ui';
 import { ADS_AVAILABLE, PURCHASES_AVAILABLE } from '../purchases';
-import { COPY, PRICE } from '../copy';
-import { GoldMask, GoldMaskIcon, SecretNotice } from '../GoldMask';
+import { COPY } from '../copy';
+import { GoldMaskIcon } from '../GoldMask';
 import { MaskIcon } from '../Mascot';
+import { BottomSheet, PayPanel } from './PayPanel';
 
 /**
  * 잠긴 질문(또는 "전부 보기")을 누르면 아래에서 올라오는 선택창. 무엇을 사든 산 사람 본인만 본다.
@@ -36,63 +37,43 @@ export function PurchaseSheet({ game, state, questionIdx, onClose, onWatchAd }: 
     setPay(null);
     onClose();
   };
-  const confirm = async () => {
-    const ok = await (pay === 'lifetime' ? game.buyLifetime() : game.buyOneGame());
-    if (ok) close();
-  };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={s.backdrop} onPress={close}>
-        <Pressable style={s.sheet} onPress={() => {}}>
-          <View style={s.grip} />
-          {pay ? (
-            <View testID="pay-sheet">
-              <Text style={s.payTag}>{COPY.payTag}</Text>
-              <View style={s.payCard}>
-                {pay === 'lifetime' ? <GoldMask on size="sm" /> : <MaskIcon width={72} />}
-                <Text style={s.payName}>{pay === 'lifetime' ? COPY.payLifetimeName : COPY.payOneGameName}</Text>
-                <Text style={s.payPrice}>{pay === 'lifetime' ? PRICE.lifetime : PRICE.oneGame}</Text>
-                <Text style={s.payDesc}>{pay === 'lifetime' ? COPY.payLifetimeDesc : COPY.payOneGameDesc}</Text>
-              </View>
-              <SecretNotice />
-              <Button testID="pay-confirm" kind="gold" title={COPY.payConfirm} onPress={() => void confirm()} loading={game.busy} style={s.btn} />
-              <Button kind="ghost" title={COPY.payCancel} onPress={() => setPay(null)} />
-            </View>
-          ) : (
+    <BottomSheet visible={visible} onClose={close}>
+      {pay ? (
+        <PayPanel product={pay} game={game} onCancel={() => setPay(null)} onPaid={close} />
+      ) : (
+        <>
+          <Text style={s.title}>{COPY.sheetTitle}</Text>
+          {adUsed && <Text testID="sheet-ad-used" style={s.adUsed}>{COPY.sheetAdUsed}</Text>}
+          {canAd && (
             <>
-              <Text style={s.title}>{COPY.sheetTitle}</Text>
-              {adUsed && <Text testID="sheet-ad-used" style={s.adUsed}>{COPY.sheetAdUsed}</Text>}
-              {canAd && (
-                <>
-                  <Button testID="sheet-ad" kind="secondary" title={COPY.sheetAd} icon={<Image source={AD_TV} style={s.adTv} />} onPress={() => onWatchAd(questionIdx!)} style={s.btn} />
-                  <Text style={s.adNote}>{COPY.sheetAdNote}</Text>
-                </>
-              )}
-              {PURCHASES_AVAILABLE ? (
-                <>
-                  <Button
-                    testID="buy-one"
-                    kind="gold"
-                    title={COPY.sheetOneGame}
-                    icon={<MaskIcon width={30} />}
-                    onPress={() => setPay('oneGame')}
-                    style={s.btn}
-                  />
-                  {!game.lifetime && (
-                    <Button testID="buy-lifetime" kind="secondary" title={COPY.sheetLifetime} icon={<GoldMaskIcon width={34} />} onPress={() => setPay('lifetime')} style={s.btn} />
-                  )}
-                </>
-              ) : (
-                <Text style={s.note}>{COPY.sheetAppOnly}</Text>
-              )}
-              <Text style={s.note}>{COPY.sheetFooter}</Text>
-              <Button kind="ghost" title={COPY.sheetClose} onPress={close} />
+              <Button testID="sheet-ad" kind="secondary" title={COPY.sheetAd} icon={<Image source={AD_TV} style={s.adTv} />} onPress={() => onWatchAd(questionIdx!)} style={s.btn} />
+              <Text style={s.adNote}>{COPY.sheetAdNote}</Text>
             </>
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+          {PURCHASES_AVAILABLE ? (
+            <>
+              <Button
+                testID="buy-one"
+                kind="gold"
+                title={COPY.sheetOneGame}
+                icon={<MaskIcon width={30} />}
+                onPress={() => setPay('oneGame')}
+                style={s.btn}
+              />
+              {!game.lifetime && (
+                <Button testID="buy-lifetime" kind="secondary" title={COPY.sheetLifetime} icon={<GoldMaskIcon width={34} />} onPress={() => setPay('lifetime')} style={s.btn} />
+              )}
+            </>
+          ) : (
+            <Text style={s.note}>{COPY.sheetAppOnly}</Text>
+          )}
+          <Text style={s.note}>{COPY.sheetFooter}</Text>
+          <Button kind="ghost" title={COPY.sheetClose} onPress={close} />
+        </>
+      )}
+    </BottomSheet>
   );
 }
 
@@ -100,23 +81,9 @@ const AD_TV = require('../../assets/ad-tv.png'); // 가로 338 / 세로 318
 
 const s = StyleSheet.create({
   adTv: { width: 32, height: 32 * (318 / 338) },
-  backdrop: { flex: 1, backgroundColor: 'rgba(5,3,12,0.7)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2, borderColor: C.cardBorder,
-    padding: 20, paddingBottom: 32, gap: 4, width: '100%', maxWidth: 480, alignSelf: 'center',
-  },
-  grip: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.cardBorder, marginBottom: 12 },
   title: { color: C.gold, fontSize: 20, fontWeight: '900', textAlign: 'center', marginBottom: 6 },
   btn: { marginTop: 10 },
   note: { color: C.sub, fontSize: 13, textAlign: 'center', marginTop: 12 },
   adNote: { color: C.sub, fontSize: 12, textAlign: 'center', marginTop: 6 },
   adUsed: { color: C.text, fontSize: 13, textAlign: 'center', lineHeight: 19, opacity: 0.85, marginBottom: 2 },
-  payTag: { color: C.sub, fontSize: 12, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
-  payCard: {
-    alignItems: 'center', gap: 6, marginTop: 12, padding: 18, borderRadius: 20, borderWidth: 2,
-    borderColor: C.cardBorder, backgroundColor: C.inset,
-  },
-  payName: { color: C.text, fontSize: 20, fontWeight: '900', marginTop: 6 },
-  payPrice: { color: C.gold, fontSize: 26, fontWeight: '900' },
-  payDesc: { color: C.sub, fontSize: 13, textAlign: 'center', lineHeight: 19, marginTop: 2 },
 });

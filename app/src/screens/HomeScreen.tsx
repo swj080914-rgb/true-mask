@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type Gender } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, Label, Segmented } from '../ui';
 import { Mascot, MaskIcon } from '../Mascot';
 import { COPY } from '../copy';
-import { PURCHASES_AVAILABLE } from '../purchases';
-import { GoldMask, GoldMaskHint, useGoldMaskToggle, SecretNotice } from '../GoldMask';
+import { GoldMask, GoldMaskHint, useGoldMaskToggle } from '../GoldMask';
+import { BottomSheet, PayPanel } from './PayPanel';
 
 const LOCK_IMG = require('../../assets/lock.png');
 
@@ -172,16 +172,12 @@ export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: ()
 
 /**
  * 홈 아래쪽 GOLD MASK 버튼: 없으면 회색, 사면 금색.
- * 회색일 때 누르면 아래에서 구매창이 올라온다 (설명 한 줄 + 사기 + 구매 복원).
+ * 회색일 때 누르면 아래에서 결제창이 올라온다 (최종 결과에서 GOLD MASK를 살 때와 같은 화면).
  */
 function LifetimeCard({ game }: { game: Game }) {
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const toggle = useGoldMaskToggle(game);
-  const close = () => {
-    setOpen(false);
-    setNote(null);
-  };
+  const close = () => setOpen(false);
   return (
     <View style={{ marginTop: 16 }}>
       <GoldMask
@@ -192,35 +188,9 @@ function LifetimeCard({ game }: { game: Game }) {
       />
       {game.lifetime && <GoldMaskHint on={game.lifetimeOn} />}
       {toggle.ui}
-      <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-        <Pressable style={s.backdrop} onPress={close}>
-          <Pressable style={s.sheet} onPress={() => {}}>
-            <GoldMask on size="sm" />
-            <Text style={s.lifeBody}>{COPY.homeLifetimeBody}</Text>
-            {PURCHASES_AVAILABLE ? (
-              <>
-                <SecretNotice />
-                <Button
-                  testID="home-buy-lifetime"
-                  kind="gold"
-                  title={COPY.homeLifetimeBuy}
-                  onPress={() => void game.buyLifetime().then((ok) => ok && close())}
-                  style={{ marginTop: 16 }}
-                />
-                <Button
-                  testID="restore"
-                  kind="ghost"
-                  title={COPY.homeRestore}
-                  onPress={() => void game.restoreLifetime().then((ok) => (ok ? close() : setNote(COPY.homeRestoreNone)))}
-                />
-                {note && <Text style={s.lifeNote}>{note}</Text>}
-              </>
-            ) : (
-              <Text style={s.lifeNote}>{COPY.homeAppOnly}</Text>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <BottomSheet visible={open} onClose={close}>
+        <PayPanel product="lifetime" game={game} onCancel={close} onPaid={close} />
+      </BottomSheet>
     </View>
   );
 }
@@ -252,11 +222,4 @@ const s = StyleSheet.create({
   lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   lockIcon: { width: 14, height: 14 * (88 / 76) }, // lock.png 가로 76 / 세로 88
   offline: { color: C.sub, textAlign: 'center' },
-  lifeBody: { color: C.text, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14 },
-  lifeNote: { color: C.sub, fontSize: 13, textAlign: 'center', marginTop: 6 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(5,3,12,0.7)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2, borderColor: C.cardBorder,
-    padding: 20, paddingBottom: 32, width: '100%', maxWidth: 480, alignSelf: 'center',
-  },
 });

@@ -162,6 +162,19 @@ export function Label({ children }: { children: ReactNode }) {
   return <Text style={s.label}>{children}</Text>;
 }
 
+/** Text 안에서 hi 부분만 금색으로. hi 가 글에 없으면 그대로 보여준다 */
+export function Highlight({ text, hi, style }: { text: string; hi?: string; style?: StyleProp<TextStyle> }) {
+  const at = hi ? text.indexOf(hi) : -1;
+  if (!hi || at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <Text style={[{ color: C.gold }, style]}>{hi}</Text>
+      {text.slice(at + hi.length)}
+    </>
+  );
+}
+
 /* ───────── 그림 요소 (이미지 파일 없이 도형으로 그린다) ───────── */
 
 /** 모드 그림: 혼성은 남자(파랑)+여자(분홍), 남자만/여자만은 같은 성별 두 명 */
