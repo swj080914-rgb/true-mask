@@ -12,6 +12,8 @@ const HEARTBEAT_MS = 8000;
 const SESSION_KEY = 'truemask.session';
 /** 마지막으로 끝까지 한 게임의 내 자리 (참가자 id + 비밀 토큰). 방을 나간 뒤 직전 게임 결과를 다시 볼 때 쓴다 */
 const LAST_KEY = 'truemask.lastGame';
+/** 오류 알림이 떠 있는 시간 */
+const ERROR_MS = 4000;
 
 const saveSession = (s: Session | null) =>
   (s ? AsyncStorage.setItem(SESSION_KEY, JSON.stringify(s)) : AsyncStorage.removeItem(SESSION_KEY)).catch(() => {});
@@ -73,7 +75,16 @@ export function useGame(): Game {
   const [connected, setConnected] = useState(true);
   const [state, setStateRaw] = useState<RoomState | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // 글자만이 아니라 객체로 둔다: 같은 오류가 또 나도 새 알림으로 보고 사라지는 시간을 다시 센다
+  const [errorToast, setErrorToast] = useState<{ text: string } | null>(null);
+  const error = errorToast?.text ?? null;
+  const setError = useCallback((text: string | null) => setErrorToast(text === null ? null : { text }), []);
+  // 오류 알림은 잠시 뒤 저절로 사라진다 (눌러서 바로 닫을 수도 있다)
+  useEffect(() => {
+    if (!errorToast) return;
+    const t = setTimeout(() => setErrorToast(null), ERROR_MS);
+    return () => clearTimeout(t);
+  }, [errorToast]);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [lifetime, setLifetime] = useState(false);
