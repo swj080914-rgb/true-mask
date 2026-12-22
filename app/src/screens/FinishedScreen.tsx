@@ -20,10 +20,9 @@ export function FinishedScreen({ game, state, archived, onClose }: {
   onClose?: () => void;
 }) {
   const peek = usePeekFlow(game, state);
-  // GOLD MASK를 가졌는데 꺼 둔 사람에게는 사라고 하지 않는다 (켜기만 하면 되므로)
-  const ownerOff = game.lifetime && !game.lifetimeOn;
-  const open = state.purchase === 'open' && !ownerOff;
-  const blocked = state.purchase === 'blocked' && !ownerOff;
+  // GOLD MASK를 꺼 둔 사람에게도 전부 보기·광고를 똑같이 보여준다 (켜져 있으면 서버가 'none'을 보내 안 나온다)
+  const open = state.purchase === 'open';
+  const blocked = state.purchase === 'blocked';
 
   return (
     <View style={s.wrap}>
@@ -50,7 +49,7 @@ export function FinishedScreen({ game, state, archived, onClose }: {
       <PremiumCard game={game} />
 
       {state.history.map((r, i) => (
-        <ResultView key={i} result={r} compact action={<GenderLine testID={`lock-${i}`} result={r} onPeek={ownerOff ? undefined : () => peek.open(i)} />} />
+        <ResultView key={i} result={r} compact action={<GenderLine testID={`lock-${i}`} result={r} onPeek={() => peek.open(i)} />} />
       ))}
 
       {peek.ui}
