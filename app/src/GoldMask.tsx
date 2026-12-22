@@ -138,7 +138,7 @@ const n = StyleSheet.create({
 
 /**
  * 한 성별이 한 명뿐인 방에서는 남녀 섞임을 볼 수 없다는 안내 (그 사람 답이 드러나므로 서버가 막는다).
- * 되는 방과 안 되는 방을 그림으로 나란히 보여준다. GOLD MASK 결제창과 게임 설명 3장이 같이 쓴다.
+ * 되는 방과 안 되는 방을 그림으로 나란히 보여준다. GOLD MASK 결제창에 나온다.
  */
 export function LonelyNotice({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
@@ -154,8 +154,14 @@ export function LonelyNotice({ style }: { style?: StyleProp<ViewStyle> }) {
   );
 }
 
-function RoomExample({ men, women, ok }: { men: number; women: number; ok?: boolean }) {
-  const label = ok ? COPY.lonelyOk : COPY.lonelyNo;
+/** 방 예시 한 칸. count 면 그림 아래에 "남자 2명, 여자 2명"도 쓴다 (게임 설명 3장의 주의사항 창) */
+export function RoomExample({ men, women, ok, label = ok ? COPY.lonelyOk : COPY.lonelyNo, count }: {
+  men: number;
+  women: number;
+  ok?: boolean;
+  label?: string;
+  count?: boolean;
+}) {
   const color = ok ? C.yes : C.no;
   return (
     <View accessible accessibilityLabel={`남자 ${men}명, 여자 ${women}명인 방: ${label}`} style={[l.room, { borderColor: color }]}>
@@ -169,7 +175,8 @@ function RoomExample({ men, women, ok }: { men: number; women: number; ok?: bool
           );
         })}
       </View>
-      <Text style={[l.label, { color }]}>{label}</Text>
+      {count && <Text style={l.count}>남자 {men}명, 여자 {women}명</Text>}
+      <Text style={[l.label, { color }, count && { marginTop: 2 }]}>{label}</Text>
     </View>
   );
 }
@@ -179,6 +186,7 @@ const l = StyleSheet.create({
   room: { flex: 1, alignItems: 'center', paddingTop: 9, paddingBottom: 7, borderRadius: 16, borderWidth: 2, backgroundColor: C.inset },
   crew: { flexDirection: 'row' },
   overlap: { marginLeft: -6 },
+  count: { color: C.sub, fontSize: 12, fontWeight: '700', marginTop: 6 },
   label: { fontSize: 14, fontWeight: '900', marginTop: 4 },
   text: { color: C.text, fontSize: 16, lineHeight: 23, fontWeight: '900', textAlign: 'center', letterSpacing: -0.3, marginTop: 10 },
 });

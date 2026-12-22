@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, C, Character, DISPLAY_FONT, Highlight, StarField } from './ui';
 import { COPY } from './copy';
-import { LonelyNotice } from './GoldMask';
+import { RoomExample } from './GoldMask';
 import { Burst, usePop } from './fx';
 
 const SEEN_KEY = 'truemask.guideSeen';
@@ -254,12 +254,74 @@ function LastArt() {
   );
 }
 
+/* ───────── 3장의 주의사항: 봐야 다음 장으로 넘어간다 ───────── */
+
+/** "주의사항 보기" 버튼. nudge 가 커질 때마다(잠긴 "다음"을 누를 때마다) 좌우로 흔들린다 */
+function CautionButton({ nudge, onPress }: { nudge: number; onPress: () => void }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+  const shake = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const step = (toValue: number) => Animated.timing(pulse, { toValue, duration: 600, useNativeDriver: NATIVE });
+    const loop = Animated.loop(Animated.sequence([step(1), step(0)]));
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  useEffect(() => {
+    if (!nudge) return;
+    shake.setValue(0);
+    Animated.sequence([-8, 8, -5, 0].map((toValue) => Animated.timing(shake, { toValue, duration: 80, useNativeDriver: NATIVE }))).start();
+  }, [nudge, shake]);
+  return (
+    <Animated.View
+      style={{ marginTop: 18, transform: [{ translateX: shake }, { scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }] }}
+    >
+      <Pressable testID="caution-open" accessibilityRole="button" onPress={onPress} style={s.care}>
+        <Text style={s.careText}>{COPY.cautionOpen}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** 아래에서 올라오는 주의사항 창. "확인했어요"를 누르면 바로 다음 장으로 간다 */
+function CautionSheet({ bottom, onDone }: { bottom: number; onDone: () => void }) {
+  const up = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(up, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+  }, [up]);
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, s.dim, { opacity: up }]}>
+      <Animated.View
+        testID="caution-sheet"
+        accessibilityViewIsModal
+        style={[s.sheet, { paddingBottom: bottom + 20, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [360, 0] }) }] }]}
+      >
+        <View style={s.sheetBody}>
+          <View style={s.warnBadge}>
+            <Text style={s.warnBadgeText}>{COPY.cautionTag}</Text>
+          </View>
+          <Text style={s.sheetTitle} accessibilityRole="header">
+            <Highlight text={COPY.cautionTitle} hi={COPY.cautionHi} />
+          </Text>
+          <View style={s.rooms}>
+            <RoomExample men={2} women={2} ok count label={COPY.cautionOk} />
+            <RoomExample men={3} women={1} count label={COPY.cautionNo} />
+          </View>
+          <Text style={s.sheetWhy}>{COPY.cautionWhy}</Text>
+          <Button testID="caution-done" kind="gold" title={COPY.cautionDone} onPress={onDone} style={{ alignSelf: 'stretch' }} />
+        </View>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
 const ARTS = [VoteArt, CountArt, GenderArt, LastArt];
 
 /** 처음 켰을 때 한 번 나오는 4장짜리 게임 설명. 홈의 "게임 방법"으로 다시 볼 수 있다. */
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState(0);
+  const [caution, setCaution] = useState(false); // 주의사항 창이 떠 있는지
+  const [nudge, setNudge] = useState(0);
   const enter = useRef(new Animated.Value(0)).current;
   const text = useRef(new Animated.Value(0)).current;
   const halo = useRef(new Animated.Value(0)).current;
@@ -295,6 +357,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     onDone();
   };
 
+  const next = () => {
+    setCaution(false);
+    setPage(page + 1);
+  };
+
   const g = COPY.guide[page];
   const PageArt = ARTS[page];
   return (
@@ -304,7 +371,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <Text style={s.step}>
           <Text style={{ color: C.gold }}>{page + 1}</Text> / {COPY.guide.length}
         </Text>
-        {!last && (
+        {!last && !g.caution && (
           <Pressable testID="guide-skip" onPress={finish} hitSlop={12}>
             <Text style={s.skip}>{COPY.guideSkip}</Text>
           </Pressable>
@@ -312,7 +379,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       </View>
       {/* 작은 폰이나 큰 글씨 설정에서 다 안 들어가면 스크롤된다 */}
       <ScrollView key={page} style={s.scroll} contentContainerStyle={s.body} alwaysBounceVertical={false}>
-        <View style={[s.art, { minHeight: (g.lonely ? 170 : 230) * zoom }, (g.lonely || short) && { marginBottom: 16 }]}>
+        <View style={[s.art, { minHeight: 230 * zoom }, short && { marginBottom: 16 }]}>
           <Animated.View
             pointerEvents="none"
             style={[
@@ -355,7 +422,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               </Text>
             </View>
           )}
-          {g.lonely && <LonelyNotice style={[s.lonely, short && s.tight]} />}
+          {g.caution && <CautionButton nudge={nudge} onPress={() => setCaution(true)} />}
         </Animated.View>
       </ScrollView>
       <View style={s.bottom}>
@@ -364,13 +431,18 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <View key={i} style={[s.dot, i === page && s.dotOn, i < page && s.dotDone]} />
           ))}
         </View>
-        <Button
-          testID="guide-next"
-          kind={last ? 'gold' : 'primary'}
-          title={last ? COPY.guideStart : COPY.guideNext}
-          onPress={last ? finish : () => setPage(page + 1)}
-        />
+        {g.caution ? (
+          <Button testID="guide-locked" title={COPY.cautionFirst} onPress={() => setNudge(nudge + 1)} style={s.locked} textStyle={s.lockedText} />
+        ) : (
+          <Button
+            testID="guide-next"
+            kind={last ? 'gold' : 'primary'}
+            title={last ? COPY.guideStart : COPY.guideNext}
+            onPress={last ? finish : next}
+          />
+        )}
       </View>
+      {caution && <CautionSheet bottom={insets.bottom} onDone={next} />}
     </View>
   );
 }
@@ -442,7 +514,19 @@ const s = StyleSheet.create({
   warnBadgeText: { color: '#2A1A00', fontSize: 12, fontWeight: '900', letterSpacing: 1 },
   warnText: { color: C.text, fontSize: 16, lineHeight: 22, fontWeight: '900', textAlign: 'center', letterSpacing: -0.3 },
   warnHi: { fontSize: 19 },
-  lonely: { width: 300, marginTop: 14 }, // 위 그림 카드와 같은 너비
+  care: {
+    minHeight: 48, borderRadius: 999, borderWidth: 2, borderColor: C.gold, borderBottomWidth: 4, borderBottomColor: C.goldDark,
+    backgroundColor: '#2A1F3F', paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center',
+  },
+  careText: { color: C.gold, fontSize: 16, fontWeight: '900' },
+  locked: { backgroundColor: C.accentDim, borderBottomColor: C.card },
+  lockedText: { color: C.sub, fontSize: 16 },
+  dim: { backgroundColor: 'rgba(5,3,12,0.75)', justifyContent: 'flex-end', zIndex: 2 },
+  sheet: { backgroundColor: C.card, borderTopWidth: 2, borderTopColor: C.gold, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 24, paddingHorizontal: 24 },
+  sheetBody: { alignItems: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },
+  sheetTitle: { color: C.text, fontSize: 24, lineHeight: 32, fontWeight: '900', textAlign: 'center', letterSpacing: -0.5, marginTop: 10 },
+  rooms: { flexDirection: 'row', gap: 8, alignSelf: 'stretch', marginTop: 18 },
+  sheetWhy: { color: C.sub, fontSize: 16, lineHeight: 24, fontWeight: '600', textAlign: 'center', marginTop: 14, marginBottom: 18 },
   phone: {
     height: 200, borderRadius: 22, borderWidth: 3, borderColor: C.cardBorder, backgroundColor: C.bg, overflow: 'hidden',
   },
