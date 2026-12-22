@@ -371,11 +371,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <Text style={s.step}>
           <Text style={{ color: C.gold }}>{page + 1}</Text> / {COPY.guide.length}
         </Text>
-        {!last && !g.caution && (
-          <Pressable testID="guide-skip" onPress={finish} hitSlop={12}>
-            <Text style={s.skip}>{COPY.guideSkip}</Text>
-          </Pressable>
-        )}
       </View>
       {/* 작은 폰이나 큰 글씨 설정에서 다 안 들어가면 스크롤된다 */}
       <ScrollView key={page} style={s.scroll} contentContainerStyle={s.body} alwaysBounceVertical={false}>
@@ -451,10 +446,9 @@ const s = StyleSheet.create({
   wrap: { backgroundColor: C.bg, paddingHorizontal: 24, zIndex: 90 },
   top: {
     height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 480, alignSelf: 'center',
-    zIndex: 1, // 아래 스크롤 영역이 이 줄 뒤까지 올라오므로 "건너뛰기"가 눌리게 위에 둔다
+    zIndex: 1, // 아래 스크롤 영역이 이 줄 뒤까지 올라오므로 쪽 번호가 가려지지 않게 위에 둔다
   },
   step: { fontFamily: DISPLAY_FONT, color: C.sub, fontSize: 18, letterSpacing: 2 },
-  skip: { color: C.sub, fontSize: 15, fontWeight: '700' },
   // 옆 여백과 맨 윗줄 뒤까지 넓혀 둔다: 튀어 들어오는 그림과 뒤의 빛이 잘려 보이지 않게
   scroll: { flex: 1, marginHorizontal: -24, marginTop: -40 },
   body: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 40 },

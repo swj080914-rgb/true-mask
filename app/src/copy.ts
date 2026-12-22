@@ -118,7 +118,6 @@ export const COPY = {
   guideAd: '광고 보기',
   guideNext: '다음',
   guideStart: '시작하기',
-  guideSkip: '건너뛰기',
   guideReopen: '게임 방법',
 
   // ── 직전 게임 결과 (방을 나간 뒤 홈에서 다시 보기, 7일 보관) ──
