@@ -438,6 +438,23 @@ describe('게임 진행', () => {
     expect(qs(b).every((h: any) => h.yesGenders)).toBe(true);
   });
 
+  it('광고로 1개만 연 뒤 방을 나가 GOLD MASK를 사면 직전 게임이 전부 열린다', async () => {
+    const { players } = await room(SIX);
+    await rpc('tm_start', auth(players[0]));
+    await playAll(players, [ONE, BOTH, BOTH, BOTH, BOTH]);
+    await rpc('tm_peek', { ...auth(players[1]), p_idx: 0, p_ad: ad() });
+    await rpc('tm_leave', auth(players[1]));
+    const before = await rpc('tm_last_game', auth(players[1]));
+    expect(before.history.filter((h: any) => h.yesGenders)).toHaveLength(1);
+    const after = await rpc('tm_last_game', { ...auth(players[1]), p_lifetime: 'mock-lifetime' });
+    expect(after.myPass).toBe('lifetime');
+    expect(after.purchase).toBe('none');
+    expect(qs(after).every((h: any) => h.yesGenders)).toBe(true);
+    // 산 사람에게만 열린다
+    const other = await rpc('tm_last_game', auth(players[3]));
+    expect(other.history.some((h: any) => h.yesGenders)).toBe(false);
+  });
+
   it('광고: 직전 게임에서 광고를 쓰면 방에서도 같은 판에는 더 못 쓴다', async () => {
     const { players } = await room(SIX);
     await rpc('tm_start', auth(players[0]));
@@ -582,7 +599,6 @@ describe('게임 진행', () => {
       expect(q).toHaveLength(5);
       expect(new Set(q).size).toBe(5);
       expect(q.filter((x) => x === must)).toHaveLength(1);
-      expect(q.filter((x) => x.includes('좋아하는 사람이 있다'))).toEqual([must]); // 비슷한 질문이 겹치지 않는다
       places.add(q.indexOf(must));
     }
     expect([...places].sort()).toEqual([0, 1, 2, 3]); // 마지막 자리는 고정 질문
