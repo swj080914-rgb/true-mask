@@ -478,6 +478,24 @@ describe('게임 진행', () => {
     await expect(rpc('tm_peek', { ...auth(a.players[1]), p_idx: 0, p_ad: ad() })).rejects.toThrow(/1명뿐/);
   });
 
+  it('게임 중 한 성별이 1명만 남으면 그 전 질문도 GOLD MASK에게 보이지 않는다 (방, 직전 게임 모두)', async () => {
+    const { players } = await room(['M', 'M', 'M', 'F', 'F']);
+    await rpc('tm_claim_lifetime', { ...auth(players[0]), p_receipt: 'mock-lifetime' });
+    await rpc('tm_start', auth(players[0]));
+    await voteAll(players, [true, false, false, true, false]); // 이때는 여자 2명이라 남녀 섞임이 기록된다
+    await rpc('tm_next', auth(players[0]));
+    await rpc('tm_leave', auth(players[4])); // 여자 1명만 남음
+    const s = await playAll(players.slice(0, 4), Array(4).fill([true, false, false, true]));
+    expect(s.phase).toBe('finished');
+    expect(s.purchase).toBe('blocked');
+    expect(s.history.some((h: any) => h.yesGenders || h.canPeek)).toBe(false);
+    expect(qs(s).every((h: any) => h.genderHidden)).toBe(true);
+    const last = await rpc('tm_last_game', { ...auth(players[0]), p_lifetime: 'mock-lifetime' });
+    expect(last.history.some((h: any) => h.yesGenders || h.canPeek)).toBe(false);
+    const { rows } = await db.query('select count(*)::int n from truemask.archive_results where archive_id = $1 and yes_genders is not null', [last.roomId]);
+    expect(rows[0].n).toBe(0); // 서버에도 남지 않는다
+  });
+
   it('질문 수만큼 진행 후 종료, 질문은 중복 없음, 모드 질문만 사용', async () => {
     const { players } = await room(['F', 'F', 'F'], 'female', 8);
     await rpc('tm_start', auth(players[0]));
@@ -732,17 +750,17 @@ describe('나가기 / 연결 끊김', () => {
 });
 
 describe('남용 방지 / 정리', () => {
-  it('같은 IP에서 10분에 방 5개까지만 만들 수 있다', async () => {
+  it('같은 IP에서 10분에 방 30개까지만 만들 수 있다', async () => {
     const ip = `198.51.100.${Math.floor(Math.random() * 250)}`;
     const args = { p_nickname: 'a', p_gender: 'M', p_mode: 'mixed', p_question_count: 5 };
-    for (let i = 0; i < 5; i++) await rpc('tm_create_room', args, ip);
+    for (let i = 0; i < 30; i++) await rpc('tm_create_room', args, ip);
     await expect(rpc('tm_create_room', args, ip)).rejects.toThrow(/너무 자주/);
     await expect(rpc('tm_create_room', args, '203.0.113.9')).resolves.toBeTruthy(); // 다른 IP는 괜찮음
   });
 
   it('틀린 코드 입장 시도도 횟수에 포함되어 무작위 대입을 막는다', async () => {
     const ip = `192.0.2.${Math.floor(Math.random() * 250)}`;
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 300; i++) {
       const r = await rpc('tm_join_room', { p_code: 'ZZZZZ', p_nickname: 'a', p_gender: 'M' }, ip);
       expect(r.error).toMatch(/존재하지 않아요/);
     }

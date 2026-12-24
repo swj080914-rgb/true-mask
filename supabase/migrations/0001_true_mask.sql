@@ -728,7 +728,8 @@ begin
   -- p_mode 는 예전 앱과의 호환용. 실제 모드는 게임을 시작할 때 참가자 성별 구성으로 정해진다 (tm_start).
 
   perform sweep();
-  if rate_limited('create', 5, interval '10 minutes') then
+  -- 학교처럼 여러 팀이 같은 와이파이(같은 IP)를 쓰는 경우를 생각해 넉넉하게 둔다
+  if rate_limited('create', 30, interval '10 minutes') then
     perform fail('방을 너무 자주 만들었어요. 몇 분 뒤에 다시 시도해 주세요.');
   end if;
 
@@ -759,7 +760,7 @@ declare
   r rooms;
   p players;
 begin
-  if rate_limited('join', 100, interval '10 minutes') then
+  if rate_limited('join', 300, interval '10 minutes') then
     perform fail('입장 시도가 너무 많아요. 몇 분 뒤에 다시 시도해 주세요.');
   end if;
   select * into r from rooms where code = upper(btrim(coalesce(p_code, ''))) for update;
@@ -1122,7 +1123,12 @@ declare
 begin
   if r.phase <> 'reveal' then perform fail('결과 공개 후에 넘어갈 수 있어요.'); end if;
   if r.question_index + 1 >= coalesce(array_length(r.questions, 1), 0) then
-    update rooms set phase = 'finished', lonely = lonely_gender(r) where id = r.id;
+    update rooms set phase = 'finished', lonely = lonely_gender(r) where id = r.id returning * into r;
+    -- 게임 중에 누가 나가서 한 성별이 1명만 남았으면, 그 전 질문의 남녀 섞임도 지우고 숨긴다
+    -- (보관하기 전에 지우므로 GOLD MASK를 켠 사람에게도, 직전 게임에서도 볼 수 없다)
+    if r.lonely and r.mode = 'mixed' then
+      update results set yes_genders = null, peekable = false, gender_hidden = not masked where room_id = r.id;
+    end if;
     perform archive_game(r.id);
   else
     update rooms set question_index = question_index + 1 where id = r.id;
