@@ -49,6 +49,14 @@ export const COPY = {
   sheetAppOnly: '결제는 트루 마스크 앱에서 할 수 있어요.',
   sheetClose: '닫기',
 
+  // 방 나가기를 누르면 한 번 더 묻는 창
+  leave: '방 나가기',
+  leaveTitle: '방에서 나갈까요?',
+  leaveLobby: '다시 들어오려면 방 코드가 필요해요.',
+  leaveFinished: '결과는 홈에서 7일 동안 다시 볼 수 있어요.',
+  leaveYes: '나가기',
+  leaveNo: '계속 있기',
+
   // ── 결제 확인 화면 (지금은 테스트 결제. 실제로는 앱스토어/플레이스토어 결제창이 떠요) ──
   payTag: '테스트 결제',
   payOneGameName: '이번 판 전부 보기',

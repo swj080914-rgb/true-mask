@@ -582,6 +582,7 @@ describe('게임 진행', () => {
       expect(q).toHaveLength(5);
       expect(new Set(q).size).toBe(5);
       expect(q.filter((x) => x === must)).toHaveLength(1);
+      expect(q.filter((x) => x.includes('좋아하는 사람이 있다'))).toEqual([must]); // 비슷한 질문이 겹치지 않는다
       places.add(q.indexOf(must));
     }
     expect([...places].sort()).toEqual([0, 1, 2, 3]); // 마지막 자리는 고정 질문

@@ -13,7 +13,7 @@ type Truth = { question: string; yes: number; genders: 'both' | 'one' | null; hi
 
 // 6명 혼성 게임 한 판. genders 는 "예"에 남녀가 섞였는지 (null 이면 열어 볼 게 없음: 전부 예 / 전부 아니오)
 const TRUTH: Truth[] = [
-  { question: '나는 지금 좋아하는 사람이 있다.', yes: 4, genders: 'both' },
+  { question: '나는 이 방에 좋아하는 사람이 있다.', yes: 4, genders: 'both' },
   { question: '나는 이 방에 있는 사람 중에 이상형이 있다.', yes: 2, genders: 'one' },
   { question: '나는 전 애인에게 미련이 남아 있다.', yes: 3, genders: 'both' },
   { question: '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.', yes: 1, genders: 'one', hidden: true },

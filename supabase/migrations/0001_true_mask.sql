@@ -228,7 +228,9 @@ with seed (mode, body, is_last, is_must) as (values
   ('mixed', '나는 지금 우리 중 한 명 이상에게 끌린다.', false, false),
   ('mixed', '나는 이 방에 있는 사람 중에 이상형이 있다.', false, false),
   ('mixed', '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.', false, false),
-  ('common', '나는 지금 좋아하는 사람이 있다.', false, false),
+  -- 혼성에는 위의 "이 방에 좋아하는 사람"이 꼭 나오므로, 비슷한 이 질문은 한 성별만 있는 방에만 둔다
+  ('male', '나는 지금 좋아하는 사람이 있다.', false, false),
+  ('female', '나는 지금 좋아하는 사람이 있다.', false, false),
   ('common', '나는 첫눈에 반한 적이 있다.', false, false),
   ('common', '나는 첫사랑을 아직 못 잊었다.', false, false),
   ('common', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.', false, false),

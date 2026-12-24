@@ -3,6 +3,7 @@ import type { Game } from '../useGame';
 import type { RoomState } from '../protocol';
 import { Button, C, Card, DISPLAY_FONT } from '../ui';
 import { ResultView } from './GameScreen';
+import { LeaveButton } from './LeaveButton';
 import { PremiumCard } from './PremiumCard';
 import { GenderLine, usePeekFlow } from './GenderPeek';
 import { Mascot, MaskIcon } from '../Mascot';
@@ -59,7 +60,7 @@ export function FinishedScreen({ game, state, archived, onClose }: {
       ) : (
         <>
           <Text style={s.sub}>{COPY.lastGameKeep}</Text>
-          <Button testID="leave" title="방 나가기" kind="secondary" onPress={game.leave} />
+          <LeaveButton kind="secondary" note={COPY.leaveFinished} onLeave={game.leave} />
         </>
       )}
     </View>

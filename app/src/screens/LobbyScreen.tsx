@@ -2,6 +2,8 @@ import { Share, StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type RoomState } from '../protocol';
 import { Button, C, Card, Character, Crown, DISPLAY_FONT, Label, Segmented, avatarColor } from '../ui';
+import { COPY } from '../copy';
+import { LeaveButton } from './LeaveButton';
 
 export function LobbyScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
   const online = state.players.filter((p) => p.connected).length;
@@ -75,7 +77,7 @@ export function LobbyScreen({ game, state, isHost }: { game: Game; state: RoomSt
       ) : (
         <Text style={s.center}>방장이 게임을 시작하길 기다리는 중…</Text>
       )}
-      <Button title="방 나가기" kind="ghost" onPress={game.leave} />
+      <LeaveButton kind="ghost" note={COPY.leaveLobby} onLeave={game.leave} />
     </View>
   );
 }
