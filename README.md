@@ -129,6 +129,6 @@ node --experimental-strip-types design/export-icons.ts
 - [ ] 인앱결제 연동 (RevenueCat) + Edge Function 영수증 검증
 - [ ] 광고 연동 (AdMob: 보상형 광고, 배너는 홈·대기실·최종 결과 화면만 — 자리는 만들어 둠) — 평생권이면 광고 제거
 - [x] 마스코트(웃는 흰 가면) → 앱 아이콘, 로딩 화면, 첫 화면
-- [ ] 개인정보처리방침: 페이지(`app/public/privacy.html`, 주소 `/privacy`)와 홈 화면 링크는 만들었음. 책임자 이름·이메일을 넣고, 광고·결제를 붙이면 내용을 먼저 고칠 것
+- [ ] 개인정보처리방침: 페이지(`app/public/privacy.html`, 주소 `/privacy`)와 홈 화면 링크는 만들었음. 출시 전에 책임자 이름·이메일을 넣을 것. 자동 정리(pg_cron)는 운영 서버에 아직 켜지 않았고, 켜면 삭제 시점 문장도 고칠 것. 광고·결제를 붙이면 내용을 먼저 고칠 것
 - [ ] `eas build` → `eas submit`으로 스토어 제출
 - [x] 방 만들기 남용 방지: 같은 IP에서 10분에 방 만들기 30번, 입장 시도 300번까지 (학교처럼 같은 와이파이를 여럿이 쓰는 경우를 고려) (`truemask.rate_limited`). 버려진 방과 오래된 기록은 자동 정리 (`truemask.sweep`)
