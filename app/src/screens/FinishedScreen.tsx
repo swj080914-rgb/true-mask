@@ -49,7 +49,7 @@ export function FinishedScreen({ game, state, archived, onClose }: {
       <PremiumCard game={game} />
 
       {state.history.map((r, i) => (
-        <ResultView key={i} result={r} compact action={<GenderLine testID={`lock-${i}`} result={r} onPeek={() => peek.open(i)} />} />
+        <ResultView key={i} result={r} compact action={<GenderLine testID={`lock-${i}`} result={r} still={archived} onPeek={() => peek.open(i)} />} />
       ))}
 
       {peek.ui}

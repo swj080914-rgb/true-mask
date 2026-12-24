@@ -6,6 +6,7 @@ import { Button, C, Character, DISPLAY_FONT, Highlight, StarField } from './ui';
 import { COPY } from './copy';
 import { GenderRules } from './GoldMask';
 import { HoodCount, VoteButtons } from './vote';
+import { Slot, useSlotStop } from './Slot';
 import { Burst, usePop } from './fx';
 
 const SEEN_KEY = 'truemask.guideSeen';
@@ -131,7 +132,21 @@ function CountArt() {
 
 /* ───────── 3장: 잠긴 줄 → 광고 / GOLD MASK → 열림 ───────── */
 
-const GENDER_STEPS = [1300, 1700, 2400];
+const GENDER_STEPS = [1300, 1700, 4000];
+
+/** 열린 모습: 슬롯이 돌다가 멈추면 답이 나온다 */
+function SlotOpen() {
+  const { stopped, onStop } = useSlotStop(true);
+  return (
+    <>
+      {stopped && <Burst trigger={stopped} radius={110} />}
+      <Slot answer="both" spin onStop={onStop} scale={0.8} />
+      <Text style={s.openText}>{stopped ? COPY.both : COPY.guideDrum}</Text>
+      <Text style={s.lineMeta}>🔒 나만 보여요</Text>
+    </>
+  );
+}
+
 function GenderArt() {
   const step = useSteps(GENDER_STEPS); // 0 잠김, 1 여는 방법 둘, 2 열림
   const pulse = useRef(new Animated.Value(0)).current;
@@ -159,6 +174,7 @@ function GenderArt() {
       </View>
       {step === 0 && (
         <Animated.View style={[s.line, s.lineLocked, { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }] }]}>
+          <Slot scale={0.8} />
           <Text style={s.lineText}>{COPY.locked}</Text>
           <Text style={s.lineTap}>{COPY.lockedTap}</Text>
         </Animated.View>
@@ -178,9 +194,7 @@ function GenderArt() {
       )}
       {step === 2 && (
         <Animated.View style={[s.line, s.lineOpen, { transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]}>
-          <Burst trigger={step} radius={110} />
-          <Text style={s.openText}>{COPY.both}</Text>
-          <Text style={s.lineMeta}>🔒 나만 보여요</Text>
+          <SlotOpen />
         </Animated.View>
       )}
     </View>
@@ -461,15 +475,15 @@ const s = StyleSheet.create({
   cardQ: { color: C.text, fontSize: 14, fontWeight: '800', flexShrink: 1 },
   small: { fontFamily: DISPLAY_FONT, color: C.sub, fontSize: 18 },
   line: {
-    marginTop: 14, borderRadius: 16, borderWidth: 2, paddingVertical: 10, paddingHorizontal: 10, alignItems: 'center', height: 76, justifyContent: 'center',
+    marginTop: 14, borderRadius: 16, borderWidth: 2, paddingHorizontal: 10, alignItems: 'center', height: 124, justifyContent: 'center',
   },
   lineLocked: { borderColor: C.cardBorder, borderStyle: 'dashed', backgroundColor: C.inset },
   lineOpen: { borderColor: C.gold, backgroundColor: '#2A1F3F' },
-  lineText: { color: C.text, fontSize: 14, fontWeight: '900', opacity: 0.75, textAlign: 'center' },
-  lineTap: { color: C.gold, fontSize: 12, fontWeight: '800', marginTop: 4 },
-  openText: { color: C.gold, fontSize: 16, fontWeight: '900', textAlign: 'center' },
-  lineMeta: { color: C.sub, fontSize: 11, fontWeight: '700', marginTop: 4 },
-  optRow: { marginTop: 14, height: 76, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lineText: { color: C.text, fontSize: 14, lineHeight: 19, fontWeight: '900', textAlign: 'center', marginTop: 7 },
+  lineTap: { color: C.gold, fontSize: 12, lineHeight: 16, fontWeight: '800', marginTop: 2 },
+  openText: { color: C.gold, fontSize: 15, lineHeight: 19, fontWeight: '900', textAlign: 'center', marginTop: 7 },
+  lineMeta: { color: C.sub, fontSize: 11, lineHeight: 16, fontWeight: '700', marginTop: 2 },
+  optRow: { marginTop: 14, height: 124, flexDirection: 'row', alignItems: 'center', gap: 8 },
   opt: { flex: 1, height: 76, borderRadius: 16, borderWidth: 2, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: 4 },
   optAd: { backgroundColor: C.inset, borderColor: C.cardBorder },
   optGold: { backgroundColor: '#2A1F3F', borderColor: C.gold, borderBottomColor: C.goldDark },

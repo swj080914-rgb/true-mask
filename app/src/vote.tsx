@@ -9,7 +9,6 @@ import { usePop } from './fx';
 
 const EDGE = 6; // 아래 두께
 const SLANT = 11; // 경계선이 가운데에서 좌우로 기운 만큼
-const GAP = 2.5; // 가운데에서 버튼까지의 틈 (양쪽)
 
 type Side = 'yes' | 'no';
 const LOOK = {
@@ -21,12 +20,12 @@ const LOOK = {
 function shape(side: Side, w: number, h: number, r: number) {
   const m = w / 2;
   return side === 'yes'
-    ? `M${r} 0 H${m - GAP + SLANT} L${m - GAP - SLANT} ${h} H${r} Q0 ${h} 0 ${h - r} V${r} Q0 0 ${r} 0 Z`
-    : `M${m + GAP + SLANT} 0 H${w - r} Q${w} 0 ${w} ${r} V${h - r} Q${w} ${h} ${w - r} ${h} H${m + GAP - SLANT} Z`;
+    ? `M${r} 0 H${m + SLANT} L${m - SLANT} ${h} H${r} Q0 ${h} 0 ${h - r} V${r} Q0 0 ${r} 0 Z`
+    : `M${m + SLANT} 0 H${w - r} Q${w} 0 ${w} ${r} V${h - r} Q${w} ${h} ${w - r} ${h} H${m - SLANT} Z`;
 }
 
 /**
- * 비스듬히 맞붙은 예 / 아니오 버튼.
+ * 비스듬히 맞붙은 예 / 아니오 버튼 (사이에 선 없이 두 색이 바로 닿는다).
  * 투표는 바꿀 수 없으므로, 경계선이 지나가는 가운데 띠는 눌러도 아무 일도 없게 비워 둔다.
  * onVote 가 없으면 누를 수 없는 그림이고, down 으로 눌린 모습을 정한다 (게임 설명).
  */
@@ -106,6 +105,6 @@ function Hood({ on, size }: { on: boolean; size: number }) {
 }
 
 const s = StyleSheet.create({
-  row: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', gap: (GAP + SLANT) * 2 },
+  row: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', gap: SLANT * 2 },
   half: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
