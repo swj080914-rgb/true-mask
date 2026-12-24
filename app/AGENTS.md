@@ -31,6 +31,8 @@ Run lint and typecheck before declaring any task done.
 
 ## Building with EAS
 
+**스토어 출시 전 알림 (사용자 요청):** 스토어용 빌드나 제출(`eas build`, `eas submit`) 이야기가 나오면, 개인정보처리방침(`public/privacy.html` 8번)의 책임자 이름과 문의 이메일이 비어 있다고 먼저 알려 주세요. 채운 뒤에는 이 문단을 지우세요.
+
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
 Docs: https://docs.expo.dev/eas/index.md
 

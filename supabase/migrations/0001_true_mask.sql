@@ -1170,3 +1170,15 @@ end $$;
 
 -- PostgREST 가 새 함수를 바로 인식하도록
 notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------
+-- 자동 정리: 새 방이 안 만들어져도 10분마다 지난 기록(IP·빈 방·7일 지난 결과)을 지운다.
+-- 개인정보처리방침(app/public/privacy.html)에 적은 보관 기간을 지키기 위한 것. 로컬 테스트 DB처럼 pg_cron 이 없으면 건너뛴다.
+-- ---------------------------------------------------------------------
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+    perform cron.schedule('truemask-sweep', '*/10 * * * *', 'select truemask.sweep()');
+  end if;
+end $$;
