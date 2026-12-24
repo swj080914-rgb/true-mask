@@ -10,7 +10,7 @@ export type MascotExpression = 'smile' | 'wink' | 'blink';
 
 const INK = '#2B1A5E';
 const MASK_FILL = '#FFFFFF';
-const MASK_SHADE = '#D9CFFF'; // 아래쪽 두께감
+const MASK_SHADE = '#CFC2FA'; // 가면 안쪽 아래 음영
 const BLUSH = '#FF8FB1';
 const SPARKLE = '#FFC83D';
 
@@ -24,6 +24,8 @@ const KX = 0.3;
 const KY = 0.36; // 원래 모양보다 살짝 통통하게
 /** 가면을 viewBox(240x200) 안 (cx, cy) 에 놓는 transform */
 const place = (cx: number, cy: number) => `translate(${cx} ${cy}) scale(${KX} ${KY}) translate(-512 -500)`;
+
+const DEPTH = 8; // 가면 아래 두께
 
 const EYE_DX = 140 * KX; // 눈구멍 중심까지 거리
 const EYE_Y = CY + 2;
@@ -75,8 +77,12 @@ export function mascotSvg(o: MascotSvgOptions = {}): string {
   } else {
     const sw = 5 / KX;
     parts.push(
-      `<path d="${MASK_PATH}" transform="${place(CX, CY + 7)}" fill="${shade}" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round"/>`,
-      `<path d="${MASK_PATH}" transform="${place(CX, CY)}" fill="${fill}" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round"/>`,
+      // 3D 느낌: 아래로 도톰한 두께(테두리와 같은 색 한 덩어리) + 가면 안쪽 아래 음영.
+      // 두께를 다른 색으로 칠하면 가는 줄이 생겨 가면 두 개가 겹친 것처럼 보이니 주의
+      `<path d="${MASK_PATH}" transform="${place(CX, CY + DEPTH)}" fill="${INK}" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round"/>`,
+      `<path d="${MASK_PATH}" transform="${place(CX, CY)}" fill="${shade}"/>`,
+      `<path d="${MASK_PATH}" transform="${place(CX, CY)} translate(512 340) scale(0.985 0.93) translate(-512 -340)" fill="${fill}"/>`,
+      `<path d="${MASK_PATH}" transform="${place(CX, CY)}" fill="none" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round"/>`,
       `<ellipse cx="${CX - EYE_DX - 4}" cy="${EYE_Y + 26}" rx="14" ry="6.5" fill="${blush}" opacity="0.8"/>`,
       `<ellipse cx="${CX + EYE_DX + 4}" cy="${EYE_Y + 26}" rx="14" ry="6.5" fill="${blush}" opacity="0.8"/>`,
     );
@@ -93,7 +99,7 @@ export function mascotSvg(o: MascotSvgOptions = {}): string {
 }
 
 /** 아이콘처럼 가면을 크게 자른 영역 (정사각형) */
-export const ICON_VIEWBOX = '0 -16 240 240';
+export const ICON_VIEWBOX = '0 -20 240 240';
 
 /** 스플래시(로딩 화면) 그림 영역: 가면이 가운데 오는 정사각형. 윙크 반짝이까지 들어가게 */
 export const SPLASH_VIEWBOX = '0 -24 240 240';
