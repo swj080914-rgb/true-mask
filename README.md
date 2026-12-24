@@ -126,6 +126,8 @@ node --experimental-strip-types design/export-icons.ts
 
 ## 출시까지 남은 일
 
+> **앱을 스토어에 내기 전에 꼭:** 개인정보처리방침(`app/public/privacy.html` 8번)의 책임자 이름과 문의 이메일이 아직 비어 있습니다. 채우고 나서 제출하세요.
+
 - [ ] 인앱결제 연동 (RevenueCat) + Edge Function 영수증 검증
 - [ ] 광고 연동 (AdMob: 보상형 광고, 배너는 홈·대기실·최종 결과 화면만 — 자리는 만들어 둠) — 평생권이면 광고 제거
 - [x] 마스코트(웃는 흰 가면) → 앱 아이콘, 로딩 화면, 첫 화면
