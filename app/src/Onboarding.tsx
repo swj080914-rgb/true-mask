@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, C, Character, DISPLAY_FONT, Highlight, StarField } from './ui';
 import { COPY } from './copy';
-import { RoomExample } from './GoldMask';
+import { GenderRules } from './GoldMask';
+import { HoodCount, VoteButtons } from './vote';
 import { Burst, usePop } from './fx';
 
 const SEEN_KEY = 'truemask.guideSeen';
@@ -62,18 +63,11 @@ function VoteArt() {
   const press = usePop(n, { friction: 3, tension: 180 });
   const pressed = n > 0 && n < 6;
   const yesTurn = n % 2 === 1;
-  const btnScale = (mine: boolean) =>
-    pressed && mine ? press.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) : 1;
   return (
     <View style={{ alignItems: 'center', gap: 22 }}>
-      <View style={s.row}>
-        <Animated.View style={[s.pill, { backgroundColor: C.yes, borderBottomColor: C.yesDark, transform: [{ scale: btnScale(yesTurn) }] }]}>
-          <Text style={[s.pillText, { color: '#03251A' }]}>예</Text>
-        </Animated.View>
-        <Animated.View style={[s.pill, { backgroundColor: C.no, borderBottomColor: C.noDark, transform: [{ scale: btnScale(!yesTurn) }] }]}>
-          <Text style={s.pillText}>아니오</Text>
-        </Animated.View>
-      </View>
+      <Animated.View style={{ width: 260, transform: [{ scale: pressed ? press.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) : 1 }] }}>
+        <VoteButtons down={pressed ? (yesTurn ? 'yes' : 'no') : null} height={78} fontSize={24} />
+      </Animated.View>
       <View style={[s.row, { gap: 10 }]}>
         {[0, 1, 2, 3, 4].map((i) => (
           <Voter key={i} i={i} on={i < n} />
@@ -93,11 +87,9 @@ function CountArt() {
   const step = useSteps(COUNT_STEPS); // 0 두구두구, 1~3 숫자 올라감, 4 공개
   const shake = useRef(new Animated.Value(0)).current;
   const reveal = usePop(step === 4, { friction: 3, tension: 120 });
-  const bar = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (step === 0) {
-      bar.setValue(0);
       shake.setValue(0);
       Animated.loop(
         Animated.sequence([
@@ -107,8 +99,7 @@ function CountArt() {
         { iterations: 10 },
       ).start(() => shake.setValue(0));
     }
-    if (step === 4) Animated.timing(bar, { toValue: 1, duration: 700, easing: Easing.out(Easing.back(1.5)), useNativeDriver: false }).start();
-  }, [step, shake, bar]);
+  }, [step, shake]);
 
   const shown = step === 0 ? null : Math.min(step, 3);
   const done = step === 4;
@@ -133,9 +124,7 @@ function CountArt() {
         </Animated.Text>
       )}
       <Text style={s.cardSub}>5명 중 “예”라고 답한 사람</Text>
-      <View style={s.bar}>
-        <Animated.View style={[s.barFill, { width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '60%'] }) }]} />
-      </View>
+      <View style={{ marginTop: 14 }}><HoodCount yes={shown ?? 0} total={5} /></View>
     </Animated.View>
   );
 }
@@ -243,9 +232,7 @@ function LastArt() {
         <Text style={s.miniSub}>직전 게임 결과</Text>
         {[4, 2, 5].map((n, i) => (
           <View key={i} style={s.miniRow}>
-            <View style={s.miniBar}>
-              <View style={[s.miniBarFill, { width: `${(n / 6) * 100}%` }]} />
-            </View>
+            <HoodCount yes={n} total={6} size={20} gap={4} />
             <Text style={s.miniNum}>{n}/6</Text>
           </View>
         ))}
@@ -303,8 +290,7 @@ function CautionSheet({ bottom, onDone }: { bottom: number; onDone: () => void }
             <Highlight text={COPY.cautionTitle} hi={COPY.cautionHi} />
           </Text>
           <View style={s.rooms}>
-            <RoomExample men={2} women={2} ok count label={COPY.cautionOk} />
-            <RoomExample men={3} women={1} count label={COPY.cautionNo} />
+            <GenderRules ok={COPY.cautionOk} no={COPY.cautionNo} />
           </View>
           <Text style={s.sheetWhy}>{COPY.cautionWhy}</Text>
           <Button testID="caution-done" kind="gold" title={COPY.cautionDone} onPress={onDone} style={{ alignSelf: 'stretch' }} />
@@ -455,8 +441,6 @@ const s = StyleSheet.create({
   art: { alignItems: 'center', justifyContent: 'center', marginBottom: 26, alignSelf: 'stretch' },
   halo: { position: 'absolute', width: 280, height: 280, borderRadius: 140, backgroundColor: C.accent },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pill: { minWidth: 116, height: 66, borderRadius: 22, borderBottomWidth: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
-  pillText: { color: C.text, fontSize: 24, fontWeight: '900' },
   check: {
     position: 'absolute', right: -4, bottom: 10, width: 18, height: 18, borderRadius: 9, backgroundColor: C.yes,
     alignItems: 'center', justifyContent: 'center',
@@ -473,8 +457,6 @@ const s = StyleSheet.create({
   big: { fontFamily: DISPLAY_FONT, fontSize: 70, lineHeight: 76 },
   unit: { color: C.text, fontSize: 24, fontWeight: '900' },
   cardSub: { color: C.sub, fontSize: 13, fontWeight: '700' },
-  bar: { height: 14, backgroundColor: C.inset, borderRadius: 7, alignSelf: 'stretch', marginTop: 14, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 7 },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   cardQ: { color: C.text, fontSize: 14, fontWeight: '800', flexShrink: 1 },
   small: { fontFamily: DISPLAY_FONT, color: C.sub, fontSize: 18 },
@@ -519,7 +501,7 @@ const s = StyleSheet.create({
   sheet: { backgroundColor: C.card, borderTopWidth: 2, borderTopColor: C.gold, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 24, paddingHorizontal: 24 },
   sheetBody: { alignItems: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },
   sheetTitle: { color: C.text, fontSize: 24, lineHeight: 32, fontWeight: '900', textAlign: 'center', letterSpacing: -0.5, marginTop: 10 },
-  rooms: { flexDirection: 'row', gap: 8, alignSelf: 'stretch', marginTop: 18 },
+  rooms: { alignSelf: 'stretch', marginTop: 18 },
   sheetWhy: { color: C.sub, fontSize: 16, lineHeight: 24, fontWeight: '600', textAlign: 'center', marginTop: 14, marginBottom: 18 },
   phone: {
     height: 200, borderRadius: 22, borderWidth: 3, borderColor: C.cardBorder, backgroundColor: C.bg, overflow: 'hidden',
@@ -537,8 +519,6 @@ const s = StyleSheet.create({
   miniTabText: { color: C.gold, fontSize: 12, fontWeight: '900' },
   finger: { position: 'absolute', left: 30, top: 14, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 2, borderColor: '#fff' },
   miniRow: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' },
-  miniBar: { flex: 1, height: 10, borderRadius: 5, backgroundColor: C.inset, overflow: 'hidden' },
-  miniBarFill: { height: '100%', backgroundColor: C.yes, borderRadius: 5 },
   miniNum: { color: C.text, fontSize: 12, fontWeight: '900', width: 30, textAlign: 'right' },
   bottom: { gap: 18, width: '100%', maxWidth: 480, alignSelf: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8 },

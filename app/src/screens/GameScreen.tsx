@@ -6,6 +6,7 @@ import { Button, C, Card, Character, DISPLAY_FONT, MODE_LABEL, ModeIcon } from '
 import { MaskedResult, Reveal } from './Reveal';
 import { Animated } from 'react-native';
 import { usePop } from '../fx';
+import { HoodCount, VoteButtons } from '../vote';
 
 /** 투표 중 화면 + 결과 공개 화면 */
 /** 마지막 사람이 투표하면 바로 결과로 넘어가지 않고, 모두 투표한 모습을 이만큼 보여준다 */
@@ -81,7 +82,7 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
       <View style={s.topRow}>
         <Text style={s.progress}>QUESTION {progress}</Text>
         <View style={s.modeBadge}>
-          <ModeIcon mode={state.mode} size={22} />
+          <ModeIcon mode={state.mode} />
           <Text style={s.modeText}>{MODE_LABEL[state.mode]} 질문</Text>
         </View>
       </View>
@@ -97,10 +98,7 @@ export function GameScreen({ game, state, isHost }: { game: Game; state: RoomSta
               <Text testID="voted" style={s.voted}>{allVoted ? '모두 투표 완료!' : '투표 완료'}</Text>
             </Card>
           ) : (
-            <View style={s.voteRow}>
-              <Button testID="vote-yes" kind="yes" title="예" onPress={() => vote(true)} style={s.voteBtn} textStyle={s.voteText} />
-              <Button testID="vote-no" kind="no" title="아니오" onPress={() => vote(false)} style={s.voteBtn} textStyle={s.voteText} />
-            </View>
+            <VoteButtons onVote={vote} />
           )}
           {/* 모두 투표하면 위 카드의 "모두 투표 완료!"만 남기고 이 줄은 숨긴다 */}
           {!allVoted && (
@@ -165,20 +163,29 @@ function ResultStage({ result, footer }: { result: QuestionResult; footer: React
 
 export function ResultView({ result, compact, action }: { result: QuestionResult; compact?: boolean; action?: React.ReactNode }) {
   if (result.masked) return <MaskedResult result={result} compact={compact} />;
-  const pct = result.total ? result.yes / result.total : 0;
+  if (compact) {
+    return (
+      <Card>
+        <Text style={s.histQ} lineBreakStrategyIOS="hangul-word">{result.question}</Text>
+        <View style={s.countRow}>
+          <Text testID="yes-count" style={s.bigCompact}>
+            <Text style={{ color: C.yes }}>{result.yes}</Text>
+            <Text style={s.ofTotal}> / {result.total}명</Text>
+          </Text>
+          <HoodCount yes={result.yes} total={result.total} size={26} gap={4} align="flex-end" still />
+        </View>
+        {action}
+      </Card>
+    );
+  }
   return (
-    <Card style={compact ? undefined : { alignItems: 'center' }}>
-      {compact && <Text style={s.histQ} lineBreakStrategyIOS="hangul-word">{result.question}</Text>}
-      <Text testID="yes-count" style={compact ? s.bigCompact : s.big}>
+    <Card style={{ alignItems: 'center', borderColor: C.yes }}>
+      <Text testID="yes-count" style={s.big}>
         <Text style={{ color: C.yes }}>{result.yes}</Text>
-        {!compact && <Text style={s.unit}>명</Text>}
-        {compact && <Text style={s.ofTotal}> / {result.total}명</Text>}
+        <Text style={s.unit}>명</Text>
       </Text>
-      {!compact && <Text style={s.sub}>{result.total}명 중 “예”라고 답한 사람</Text>}
-      <View style={[s.bar, compact && { marginTop: 8 }]}>
-        <View style={[s.barFill, { width: `${pct * 100}%` }]} />
-      </View>
-      {action}
+      <Text style={s.sub}>{result.total}명 중 “예”라고 답한 사람</Text>
+      <View style={s.hoods}><HoodCount yes={result.yes} total={result.total} still /></View>
     </Card>
   );
 }
@@ -192,15 +199,12 @@ const s = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   progress: { fontFamily: DISPLAY_FONT, color: C.gold, fontSize: 16, letterSpacing: 2 },
   modeBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.card, borderRadius: 20,
-    paddingLeft: 6, paddingRight: 12, paddingTop: 6, borderWidth: 2, borderColor: C.cardBorder,
+    flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.card, borderRadius: 20,
+    paddingLeft: 7, paddingRight: 12, paddingVertical: 5, borderWidth: 2, borderColor: C.cardBorder,
   },
-  modeText: { color: C.text, fontSize: 12, fontWeight: '900', marginBottom: 6 },
+  modeText: { color: C.text, fontSize: 12, fontWeight: '900' },
   qCard: { minHeight: 200, justifyContent: 'center', borderColor: C.accent, borderBottomWidth: 6 },
   question: { color: C.text, fontSize: 25, fontWeight: '900', textAlign: 'center', lineHeight: 36, letterSpacing: -0.5 },
-  voteRow: { flexDirection: 'row', gap: 12 },
-  voteBtn: { flex: 1, minHeight: 84, borderRadius: 22 },
-  voteText: { fontSize: 24, fontWeight: '900' },
   voted: { color: C.text, fontSize: 20, fontWeight: '900', marginTop: 10 },
   lock: { color: C.sub, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   sub: { color: C.sub, fontSize: 14, textAlign: 'center', marginTop: 6 },
@@ -214,9 +218,9 @@ const s = StyleSheet.create({
   },
   big: { fontFamily: DISPLAY_FONT, fontSize: 88, lineHeight: 96 },
   unit: { color: C.text, fontSize: 28, fontWeight: '900' },
-  bigCompact: { fontFamily: DISPLAY_FONT, fontSize: 28, marginTop: 6 },
+  bigCompact: { fontFamily: DISPLAY_FONT, fontSize: 28 },
   ofTotal: { color: C.sub, fontSize: 18 },
-  bar: { height: 14, backgroundColor: C.inset, borderRadius: 7, alignSelf: 'stretch', marginTop: 14, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 7 },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 8 },
+  hoods: { marginTop: 14 },
   histQ: { color: C.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
 });

@@ -60,11 +60,12 @@ export const COPY = {
   // 결제 전 주의 문구. GOLD MASK 결제창에는 secretBody 한 줄만 나와요.
   secretTitle: '결과는 나만 알고 있기',
   secretBody: '본 결과는 아무에게도 말하지 말아 주세요.',
-  // 한 성별이 한 명뿐인 방에선 안 된다는 안내 (GOLD MASK 결제창). lonelyHi 부분은 금색
-  lonelyOk: '작동해요', // 남자 2명 + 여자 2명 그림 아래
-  lonelyNo: '작동 안 해요', // 남자 3명 + 여자 1명 그림 아래
-  lonelyText: '단, 남자 또는 여자가 한 명뿐인 방에선\n작동하지 않아요.',
-  lonelyHi: '한 명뿐인 방',
+  // 되는 방(O) / 안 되는 방(X) 두 줄: 게임 설명의 주의사항과 GOLD MASK 결제창에 같이 나와요
+  ruleOk: '남녀 각각 2명 이상',
+  ruleNo: '남자나 여자가 1명뿐',
+  // GOLD MASK 결제창에서 위 두 줄 아래에 붙는 말
+  lonelyOk: '작동해요',
+  lonelyNo: '작동 안 해요',
   // 게임 중 알림 (화면 위에 5초 동안)
   noticeNowHost: '방장이 자리를 비워서\n이제 내가 방장이에요', // 위에 왕관 그림이 붙어요
   noticeBackToLobby: '인원이 3명보다 적어져서\n대기실로 돌아왔어요',
@@ -115,10 +116,10 @@ export const COPY = {
   cautionOpen: '주의사항 보기',
   cautionFirst: '주의사항을 먼저 봐 주세요', // "다음" 자리. 누르면 위 버튼이 흔들려요
   cautionTag: '주의사항',
-  cautionTitle: '남자나 여자가 한 명뿐이면\n볼 수 없어요',
-  cautionHi: '한 명뿐',
-  cautionOk: '볼 수 있어요', // 남자 2명 + 여자 2명 그림 아래
-  cautionNo: '볼 수 없어요', // 남자 3명 + 여자 1명 그림 아래
+  cautionTitle: '남자도 여자도\n두 명 이상이어야 해요',
+  cautionHi: '두 명 이상',
+  cautionOk: '결과를 볼 수 있어요',
+  cautionNo: '결과를 볼 수 없어요',
   cautionWhy: '그 한 명이 뭐라고 답했는지\n들킬 수 있거든요.',
   cautionDone: '확인했어요', // 누르면 바로 다음 장으로
   guideDrum: '두구두구…',

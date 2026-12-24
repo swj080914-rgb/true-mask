@@ -24,8 +24,11 @@ const lite = (c: string, t: number) => mix(c, '#ffffff', t);
 
 const line = { stroke: INK, strokeWidth: 4, strokeLinejoin: 'round' } as const;
 
-/** 마스코트 가면을 색만 바꿔서 (너비 94) */
-function TintedMask({ color, y, shade, blush }: { color: string; y: number; shade: string; blush: string }) {
+/** 가면의 오른쪽 절반 (MASK_PATH 를 가운데에서 자른 모양) */
+const MASK_RIGHT = 'M512 392 C536 392 562 364 619 352 C724 330 834 370 834 500 C834 616 754 668 662 656 C600 648 562 604 512 604 Z';
+
+/** 마스코트 가면을 색만 바꿔서 (너비 94). right 를 주면 오른쪽 절반은 그 색 */
+function TintedMask({ color, right, y, shade, blush }: { color: string; right?: string; y: number; shade: string; blush: string }) {
   const k = 94 / 644;
   const at = (cy: number) => `translate(50 ${cy}) scale(${k} ${k * 1.2}) translate(-512 -500)`;
   const edge = { stroke: INK, strokeWidth: 4 / k, strokeLinejoin: 'round' } as const;
@@ -35,6 +38,7 @@ function TintedMask({ color, y, shade, blush }: { color: string; y: number; shad
       <Path d={MASK_PATH} transform={at(y + 5)} fill={INK} {...edge} />
       <Path d={MASK_PATH} transform={at(y)} fill={shade} />
       <Path d={MASK_PATH} transform={`${at(y)} translate(512 340) scale(0.985 0.93) translate(-512 -340)`} fill={color} />
+      {right && <Path d={MASK_RIGHT} transform={at(y)} fill={right} />}
       <Path d={MASK_PATH} transform={at(y)} fill="none" {...edge} />
       {[29.6, 70.4].map((x, i) => (
         <G key={x}>
@@ -115,6 +119,29 @@ export function Character({
         {anon && ring && <Circle cx={50} cy={50} r={47.5} fill="none" stroke={ring} strokeWidth={5} />}
       </Svg>
     </View>
+  );
+}
+
+/** 질문 종류 표시: 가면 하나를 왼쪽·오른쪽 색으로 (혼성은 반반, 동성은 한 색) */
+export function DuoMask({ left, right, width = 34 }: { left: string; right: string; width?: number }) {
+  return (
+    <Svg width={width} height={width * 0.66} viewBox="0 0 100 66">
+      <TintedMask color={left} right={right} y={30} shade={left} blush="#fff" />
+    </Svg>
+  );
+}
+
+/** 결과에서 사람 수를 세는 작은 후드 (배지 없이). on 이면 "예"의 초록 */
+export function HoodMark({ on, size }: { on: boolean; size: number }) {
+  const c = on ? '#22D39B' : '#4B3D8C';
+  return (
+    <Svg width={size} height={(size * 95) / 72} viewBox="14 5 72 95" opacity={on ? 1 : 0.55}>
+      <Path d="M16 100 C16 82 31 71 50 71 C69 71 84 82 84 100 Z" fill={c} />
+      <Path d="M50 7 C28 7 18 24 18 43 C18 56 24 65 31 70 H69 C76 65 82 56 82 43 C82 24 72 7 50 7 Z" fill={c} />
+      <Path d="M56 7.4 C74 10 82 26 82 43 C82 56 76 65 69 70 H31 L27.6 67 H62 C69 62 75 53 75 40 C75 24 69 12 56 7.4 Z" fill={dark(c, 0.26)} />
+      <Ellipse cx={50} cy={43} rx={22.5} ry={23} fill={dark(c, 0.42)} />
+      <Ellipse cx={50} cy={45} rx={19} ry={19.5} fill={on ? '#fff' : '#8D80BF'} />
+    </Svg>
   );
 }
 

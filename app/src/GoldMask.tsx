@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import type { Game } from './useGame';
-import { Button, C, Character, Highlight } from './ui';
+import { Button, C } from './ui';
 import { COPY } from './copy';
 
 const ON_IMG = require('../assets/gold-mask.png');
@@ -136,57 +137,38 @@ const n = StyleSheet.create({
   lineText: { color: C.sub, fontSize: 13 },
 });
 
-/**
- * 한 성별이 한 명뿐인 방에서는 남녀 섞임을 볼 수 없다는 안내 (그 사람 답이 드러나므로 서버가 막는다).
- * 되는 방과 안 되는 방을 그림으로 나란히 보여준다. GOLD MASK 결제창에 나온다.
- */
+/** 한 성별이 한 명뿐인 방에서는 남녀 섞임을 볼 수 없다는 안내 (그 사람 답이 드러나므로 서버가 막는다). GOLD MASK 결제창에 나온다 */
 export function LonelyNotice({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
     <View testID="lonely-notice" style={style}>
-      <View style={l.rooms}>
-        <RoomExample men={2} women={2} ok />
-        <RoomExample men={3} women={1} />
-      </View>
-      <Text style={l.text}>
-        <Highlight text={COPY.lonelyText} hi={COPY.lonelyHi} />
-      </Text>
+      <GenderRules small ok={COPY.lonelyOk} no={COPY.lonelyNo} />
     </View>
   );
 }
 
-/** 방 예시 한 칸. count 면 그림 아래에 "남자 2명, 여자 2명"도 쓴다 (게임 설명 3장의 주의사항 창) */
-export function RoomExample({ men, women, ok, label = ok ? COPY.lonelyOk : COPY.lonelyNo, count }: {
-  men: number;
-  women: number;
-  ok?: boolean;
-  label?: string;
-  count?: boolean;
-}) {
-  const color = ok ? C.yes : C.no;
-  return (
-    <View accessible accessibilityLabel={`남자 ${men}명, 여자 ${women}명인 방: ${label}`} style={[l.room, { borderColor: color }]}>
-      <View style={l.crew}>
-        {Array.from({ length: men + women }, (_, i) => {
-          const kind = i < men ? 'male' : 'female';
-          return (
-            <View key={i} style={i > 0 && l.overlap}>
-              <Character kind={kind} color={C[kind]} size={32} />
-            </View>
-          );
-        })}
+/** 되는 방(O)과 안 되는 방(X) 두 줄. 사람 그림 없이 말로만. small 은 결제창용 */
+export function GenderRules({ ok, no, small }: { ok: string; no: string; small?: boolean }) {
+  const row = (good: boolean) => {
+    const size = small ? 28 : 40;
+    const line = { stroke: good ? C.yes : C.no, strokeWidth: 7, strokeLinecap: 'round', fill: 'none' } as const;
+    return (
+      <View accessible style={[l.rule, small && l.ruleSmall]}>
+        <Svg width={size} height={size} viewBox="0 0 50 50">
+          {good ? <Circle cx={25} cy={25} r={18} {...line} /> : <Path d="M10 10 L40 40 M40 10 L10 40" {...line} />}
+        </Svg>
+        <View style={{ flex: 1 }}>
+          <Text style={[l.head, small && { fontSize: 15, lineHeight: 20 }]}>{good ? COPY.ruleOk : COPY.ruleNo}</Text>
+          <Text style={[l.sub, small && { fontSize: 13, lineHeight: 18 }]}>{good ? ok : no}</Text>
+        </View>
       </View>
-      {count && <Text style={l.count}>남자 {men}명, 여자 {women}명</Text>}
-      <Text style={[l.label, { color }, count && { marginTop: 2 }]}>{label}</Text>
-    </View>
-  );
+    );
+  };
+  return <View style={{ gap: small ? 6 : 9, alignSelf: 'stretch' }}>{row(true)}{row(false)}</View>;
 }
 
 const l = StyleSheet.create({
-  rooms: { flexDirection: 'row', gap: 8 },
-  room: { flex: 1, alignItems: 'center', paddingTop: 9, paddingBottom: 7, borderRadius: 16, borderWidth: 2, backgroundColor: C.inset },
-  crew: { flexDirection: 'row' },
-  overlap: { marginLeft: -6 },
-  count: { color: C.sub, fontSize: 12, fontWeight: '700', marginTop: 6 },
-  label: { fontSize: 14, fontWeight: '900', marginTop: 4 },
-  text: { color: C.text, fontSize: 16, lineHeight: 23, fontWeight: '900', textAlign: 'center', letterSpacing: -0.3, marginTop: 10 },
+  rule: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.inset, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16 },
+  ruleSmall: { paddingVertical: 8, paddingHorizontal: 14, gap: 12 },
+  head: { color: C.text, fontSize: 17, lineHeight: 23, fontWeight: '900' },
+  sub: { color: C.sub, fontSize: 15, lineHeight: 21, fontWeight: '700' },
 });

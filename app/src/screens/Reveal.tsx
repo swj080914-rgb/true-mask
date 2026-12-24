@@ -5,6 +5,7 @@ import { C, Card, DISPLAY_FONT } from '../ui';
 import { MaskIcon, Mascot } from '../Mascot';
 import { COPY } from '../copy';
 import { Burst } from '../fx';
+import { HoodCount } from '../vote';
 
 const DRUM_MS = 2000; // 두구두구 하는 시간
 const COUNT_MS = 1400; // 숫자 올라가는 시간
@@ -12,7 +13,7 @@ const COUNT_MS = 1400; // 숫자 올라가는 시간
 /**
  * 결과를 바로 보여주지 않고 뜸을 들인다 (게임 방법 2장 미리보기와 같은 연출).
  * 1) 카드가 덜덜 떨리며 "두구두구…"
- * 2) 숫자가 0부터 올라가며 막대가 찬다
+ * 2) 숫자가 0부터 올라가며 후드에 하나씩 불이 켜진다
  * 3) 다 끝나면 onDone (그때 "다음 질문" 버튼이 나온다)
  */
 export function Reveal({ result, onDone }: { result: QuestionResult; onDone: () => void }) {
@@ -125,7 +126,7 @@ export function MaskedResult({ result, compact }: { result: QuestionResult; comp
 const EYES = require('../../assets/eyes.png');
 const EYES_RATIO = 132 / 59; // eyes.png 의 가로 / 세로
 
-/** 숫자가 0부터 올라가고 막대가 차오른다 */
+/** 숫자가 0부터 올라가고 그만큼 후드에 불이 켜진다 */
 function CountUp({ result, onDone }: { result: QuestionResult; onDone: () => void }) {
   const v = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(0)).current;
@@ -149,11 +150,6 @@ function CountUp({ result, onDone }: { result: QuestionResult; onDone: () => voi
     return () => v.removeListener(id);
   }, []);
 
-  const width = v.interpolate({
-    inputRange: [0, Math.max(1, result.total)],
-    outputRange: ['0%', '100%'],
-    extrapolate: 'clamp',
-  });
   const scale = pop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.25, 1] });
 
   return (
@@ -164,9 +160,7 @@ function CountUp({ result, onDone }: { result: QuestionResult; onDone: () => voi
         <Text style={s.unit}>명</Text>
       </Animated.Text>
       <Text style={s.sub}>{result.total}명 중 “예”라고 답한 사람</Text>
-      <View style={s.bar}>
-        <Animated.View style={[s.barFill, { width }]} />
-      </View>
+      <View style={s.hoods}><HoodCount yes={shown} total={result.total} /></View>
     </Card>
   );
 }
@@ -178,8 +172,7 @@ const s = StyleSheet.create({
   big: { fontFamily: DISPLAY_FONT, fontSize: 88, lineHeight: 96 },
   unit: { color: C.text, fontSize: 28, fontWeight: '900' },
   sub: { color: C.sub, fontSize: 14, textAlign: 'center', marginTop: 6 },
-  bar: { height: 14, backgroundColor: C.inset, borderRadius: 7, alignSelf: 'stretch', marginTop: 14, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: C.yes, borderRadius: 7 },
+  hoods: { marginTop: 14 },
   masked: { fontSize: 27, fontWeight: '900', textAlign: 'center', lineHeight: 38, textShadowRadius: 1.2, textShadowOffset: { width: 0, height: 0 } },
   maskedCompact: { fontSize: 18, lineHeight: 26, textAlign: 'left', marginTop: 6, textShadowRadius: 0.8 },
   inlineIcon: { marginRight: 8, transform: [{ translateY: 7 }] },

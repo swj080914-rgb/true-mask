@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import type { Mode } from './protocol';
-import { Character, Crown } from './characters';
+import { Character, Crown, DuoMask } from './characters';
 
 export { Character, Crown };
 
@@ -178,19 +178,9 @@ export function Highlight({ text, hi, style }: { text: string; hi?: string; styl
 
 /* ───────── 그림 요소 (이미지 파일 없이 도형으로 그린다) ───────── */
 
-/** 모드 그림: 혼성은 남자(파랑)+여자(분홍), 남자만/여자만은 같은 성별 두 명 */
-export function ModeIcon({ mode, size = 40 }: { mode: Mode; size?: number }) {
-  const kinds: ['male' | 'female', 'male' | 'female'] =
-    mode === 'mixed' ? ['male', 'female'] : mode === 'male' ? ['male', 'male'] : ['female', 'female'];
-  const col = (k: 'male' | 'female') => (k === 'male' ? C.male : C.female);
-  return (
-    <View style={{ flexDirection: 'row', marginBottom: 6 }}>
-      <Character kind={kinds[0]} color={col(kinds[0])} size={size} />
-      <View style={{ marginLeft: -size * 0.28 }}>
-        <Character kind={kinds[1]} color={col(kinds[1])} size={size} />
-      </View>
-    </View>
-  );
+/** 질문 종류 그림: 혼성은 파랑·분홍 반반 가면, 남자만/여자만은 한 색 가면 */
+export function ModeIcon({ mode, width }: { mode: Mode; width?: number }) {
+  return <DuoMask left={mode === 'female' ? C.female : C.male} right={mode === 'male' ? C.male : C.female} width={width} />;
 }
 
 /** 밤하늘 별 배경 (위치는 고정값이라 화면이 바뀌어도 흔들리지 않는다) */
