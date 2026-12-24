@@ -145,7 +145,7 @@ function Seat({ done }: { done: boolean }) {
   const scale = done ? pop.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) : 1;
   return (
     <Animated.View style={[s.chip, { transform: [{ translateY: lift }, { scale }] }]}>
-      <Character kind="anon" color={done ? C.accent : C.cardBorder} size={44} bg={C.inset} ring={done ? C.gold : undefined} dim={!done} />
+      <Character kind="anon" color={done ? C.accent : C.seatOff} size={44} bg={C.inset} ring={done ? C.gold : C.cardBorder} dim={!done} />
       {done && <Text style={s.check}>✓</Text>}
     </Animated.View>
   );

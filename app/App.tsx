@@ -6,7 +6,7 @@ import type { ScrollViewInstance } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts, LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { useGame } from './src/useGame';
-import { C, StarField } from './src/ui';
+import { C, Crown, StarField } from './src/ui';
 import { LobbyScreen } from './src/screens/LobbyScreen';
 import { GameScreen } from './src/screens/GameScreen';
 import { FinishedScreen } from './src/screens/FinishedScreen';
@@ -131,7 +131,8 @@ function Notice({ text, onDone }: { text: string; onDone: () => void }) {
     <Animated.View
       style={[s.notice, { opacity: y, transform: [{ translateY: y.interpolate({ inputRange: [0, 1], outputRange: [-140, 0] }) }] }]}
     >
-      <Pressable testID="notice" onPress={leave}>
+      <Pressable testID="notice" onPress={leave} style={{ alignItems: 'center', gap: 6 }}>
+        {text === COPY.noticeNowHost && <Crown width={38} />}
         <Text style={s.noticeText}>{text}</Text>
       </Pressable>
     </Animated.View>

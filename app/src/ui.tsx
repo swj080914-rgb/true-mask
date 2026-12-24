@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import type { Mode } from './protocol';
-import { Character } from './characters';
+import { Character, Crown } from './characters';
 
-export { Character };
+export { Character, Crown };
 
 /**
  * 디자인 방향: 밤하늘 배경 + 두툼한 3D 버튼 + 굵고 둥근 글씨 (파티 게임 느낌)
@@ -15,6 +15,7 @@ export const C = {
   bgDeep: '#0A0616',
   card: '#1F1641',
   cardBorder: '#33286A',
+  seatOff: '#4B3D8C', // 아직 투표 안 한 자리의 후드
   inset: '#160F30',
   text: '#FFFFFF',
   sub: '#A99CCF',
@@ -184,9 +185,9 @@ export function ModeIcon({ mode, size = 40 }: { mode: Mode; size?: number }) {
   const col = (k: 'male' | 'female') => (k === 'male' ? C.male : C.female);
   return (
     <View style={{ flexDirection: 'row', marginBottom: 6 }}>
-      <Character kind={kinds[0]} color={col(kinds[0])} size={size} ring={C.inset} />
+      <Character kind={kinds[0]} color={col(kinds[0])} size={size} />
       <View style={{ marginLeft: -size * 0.28 }}>
-        <Character kind={kinds[1]} color={col(kinds[1])} size={size} ring={C.inset} />
+        <Character kind={kinds[1]} color={col(kinds[1])} size={size} />
       </View>
     </View>
   );

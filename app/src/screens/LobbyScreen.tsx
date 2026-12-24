@@ -1,7 +1,7 @@
 import { Share, StyleSheet, Text, View } from 'react-native';
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type RoomState } from '../protocol';
-import { Button, C, Card, Character, DISPLAY_FONT, Label, Segmented, avatarColor } from '../ui';
+import { Button, C, Card, Character, Crown, DISPLAY_FONT, Label, Segmented, avatarColor } from '../ui';
 
 export function LobbyScreen({ game, state, isHost }: { game: Game; state: RoomState; isHost: boolean }) {
   const online = state.players.filter((p) => p.connected).length;
@@ -31,8 +31,8 @@ export function LobbyScreen({ game, state, isHost }: { game: Game; state: RoomSt
             const me = p.id === game.playerId;
             return (
               <View key={p.id} style={s.player}>
-                {p.isHost && <Text style={s.crown}>👑</Text>}
-                <Character kind="anon" color={avatarColor(i)} size={56} bg={C.inset} ring={C.cardBorder} dim={!p.connected} />
+                {p.isHost && <View style={s.crown} accessible accessibilityLabel="방장"><Crown width={32} /></View>}
+                <Character kind="anon" color={avatarColor(i)} size={56} bg={C.inset} ring={p.isHost ? C.gold : C.cardBorder} dim={!p.connected} />
                 <Text style={[s.name, me && { color: C.gold }]} numberOfLines={1}>
                   {p.nickname}
                 </Text>
@@ -92,7 +92,7 @@ const s = StyleSheet.create({
   count: { fontFamily: DISPLAY_FONT, fontSize: 20 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18, marginTop: 14 },
   player: { width: '25%', alignItems: 'center', gap: 6 },
-  crown: { position: 'absolute', top: -14, zIndex: 1, fontSize: 18 },
+  crown: { position: 'absolute', top: -17, zIndex: 1, transform: [{ rotate: '-8deg' }] },
   name: { color: C.text, fontSize: 13, fontWeight: '800', maxWidth: '92%' },
   meTag: {
     color: '#2A1A00', backgroundColor: C.gold, fontSize: 10, fontWeight: '900', borderRadius: 6,

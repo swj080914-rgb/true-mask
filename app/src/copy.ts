@@ -66,7 +66,7 @@ export const COPY = {
   lonelyText: '단, 남자 또는 여자가 한 명뿐인 방에선\n작동하지 않아요.',
   lonelyHi: '한 명뿐인 방',
   // 게임 중 알림 (화면 위에 5초 동안)
-  noticeNowHost: '👑 방장이 자리를 비워서\n이제 내가 방장이에요',
+  noticeNowHost: '방장이 자리를 비워서\n이제 내가 방장이에요', // 위에 왕관 그림이 붙어요
   noticeBackToLobby: '인원이 3명보다 적어져서\n대기실로 돌아왔어요',
   payConfirm: '결제하기',
   payCancel: '취소',

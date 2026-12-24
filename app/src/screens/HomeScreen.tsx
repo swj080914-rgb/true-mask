@@ -115,8 +115,8 @@ export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: ()
         <Label>성별</Label>
         <Segmented
           options={[
-            { value: 'M' as Gender, label: '남자', icon: <Character kind="male" color={C.male} size={64} ring={C.maleDark} />, color: C.male, edge: C.maleDark },
-            { value: 'F' as Gender, label: '여자', icon: <Character kind="female" color={C.female} size={64} ring={C.femaleDark} />, color: C.female, edge: C.femaleDark },
+            { value: 'M' as Gender, label: '남자', icon: <Character kind="male" color={C.male} size={64} />, color: C.male, edge: C.maleDark },
+            { value: 'F' as Gender, label: '여자', icon: <Character kind="female" color={C.female} size={64} />, color: C.female, edge: C.femaleDark },
           ]}
           value={gender}
           onChange={setGender}

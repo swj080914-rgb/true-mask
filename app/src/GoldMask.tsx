@@ -170,7 +170,7 @@ export function RoomExample({ men, women, ok, label = ok ? COPY.lonelyOk : COPY.
           const kind = i < men ? 'male' : 'female';
           return (
             <View key={i} style={i > 0 && l.overlap}>
-              <Character kind={kind} color={C[kind]} size={32} ring={C.inset} />
+              <Character kind={kind} color={C[kind]} size={32} />
             </View>
           );
         })}

@@ -45,7 +45,7 @@ function Voter({ on, i }: { on: boolean; i: number }) {
         ],
       }}
     >
-      <Character kind="anon" color={on ? C.accent : C.cardBorder} size={44} bg={C.inset} ring={on ? C.gold : undefined} dim={!on} />
+      <Character kind="anon" color={on ? C.accent : C.seatOff} size={44} bg={C.inset} ring={on ? C.gold : C.cardBorder} dim={!on} />
       {on && (
         <Animated.View style={[s.check, { opacity: pop }]}>
           <Text style={s.checkText}>✓</Text>
