@@ -101,6 +101,8 @@ create table if not exists truemask.questions (
 );
 -- 매 판 마지막에 고정으로 나오는 질문 (랜덤으로는 뽑히지 않는다)
 alter table truemask.questions add column if not exists is_last boolean not null default false;
+-- 그 모드의 게임이면 매 판 꼭 나오는 질문 (순서는 랜덤)
+alter table truemask.questions add column if not exists is_must boolean not null default false;
 
 -- 같은 IP에서 짧은 시간에 너무 많이 방을 만들거나 입장 시도하는 것을 막기 위한 기록 (1시간 뒤 삭제)
 create table if not exists truemask.rate_events (
@@ -219,28 +221,30 @@ end $$;
 
 -- 이 목록이 질문의 전부다. 다시 실행하면 목록에 없는 질문은 지워진다
 -- (대시보드에서 추가한 질문도 지워지므로, 질문을 추가할 때는 이 목록에 넣는다).
--- common 은 모든 방에, mixed 는 남녀가 섞인 방에만 나온다. 세 번째 값이 true 면 매 판 마지막 고정 질문.
-with seed (mode, body, is_last) as (values
-  ('mixed', '나는 지금 우리 중 한 명 이상에게 끌린다.', false),
-  ('mixed', '나는 이 방에 있는 사람 중에 이상형이 있다.', false),
-  ('mixed', '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.', false),
-  ('common', '나는 지금 좋아하는 사람이 있다.', false),
-  ('common', '나는 첫눈에 반한 적이 있다.', false),
-  ('common', '나는 첫사랑을 아직 못 잊었다.', false),
-  ('common', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.', false),
-  ('common', '나는 전 애인에게 미련이 남아 있다.', false),
-  ('common', '나는 여기 있는 사람한테 서운한 적이 있다.', false),
-  ('common', '나는 친구의 애인을 좋아한 적이 있다.', false),
-  ('common', '나는 남의 비밀을 다른 사람한테 말한 적이 있다.', false),
-  ('common', '나는 최근에 혼자 몰래 운 적이 있다.', false),
-  ('common', '나는 고맙다는 말을 끝내 못 한 사람이 있다.', false),
-  ('common', '나는 지금이라도 돌아가서 바꾸고 싶은 순간이 있다.', false),
-  ('common', '나는 오늘 게임하면서 거짓말한 적이 있다.', true)
+-- common 은 모든 방에, mixed 는 남녀가 섞인 방에만 나온다. 세 번째 값이 true 면 매 판 마지막 고정 질문,
+-- 네 번째 값이 true 면 매 판 꼭 나오는 질문 (순서는 랜덤).
+with seed (mode, body, is_last, is_must) as (values
+  ('mixed', '나는 이 방에 좋아하는 사람이 있다.', false, true),
+  ('mixed', '나는 지금 우리 중 한 명 이상에게 끌린다.', false, false),
+  ('mixed', '나는 이 방에 있는 사람 중에 이상형이 있다.', false, false),
+  ('mixed', '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.', false, false),
+  ('common', '나는 지금 좋아하는 사람이 있다.', false, false),
+  ('common', '나는 첫눈에 반한 적이 있다.', false, false),
+  ('common', '나는 첫사랑을 아직 못 잊었다.', false, false),
+  ('common', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.', false, false),
+  ('common', '나는 전 애인에게 미련이 남아 있다.', false, false),
+  ('common', '나는 여기 있는 사람한테 서운한 적이 있다.', false, false),
+  ('common', '나는 친구의 애인을 좋아한 적이 있다.', false, false),
+  ('common', '나는 남의 비밀을 다른 사람한테 말한 적이 있다.', false, false),
+  ('common', '나는 최근에 혼자 몰래 운 적이 있다.', false, false),
+  ('common', '나는 고맙다는 말을 끝내 못 한 사람이 있다.', false, false),
+  ('common', '나는 지금이라도 돌아가서 바꾸고 싶은 순간이 있다.', false, false),
+  ('common', '나는 오늘 게임하면서 거짓말한 적이 있다.', true, false)
 ),
 added as (
-  insert into truemask.questions (mode, body, is_last)
-  select mode, body, is_last from seed
-  on conflict (mode, body) do update set is_last = excluded.is_last
+  insert into truemask.questions (mode, body, is_last, is_must)
+  select mode, body, is_last, is_must from seed
+  on conflict (mode, body) do update set is_last = excluded.is_last, is_must = excluded.is_must
 )
 delete from truemask.questions q
 where not exists (select 1 from seed s where s.mode = q.mode and s.body = q.body);
@@ -1062,12 +1066,16 @@ begin
   update rooms set
     mode = v_mode,
     questions = array(
-      select body from questions
-      where enabled and not is_last and mode in (v_mode, 'common')
-        and body is distinct from v_last
-      group by body
+      -- 꼭 나오는 질문을 먼저 넣고 나머지를 랜덤으로 채운 뒤, 전체 순서를 다시 섞는다
+      select body from (
+        select body from questions
+        where enabled and not is_last and mode in (v_mode, 'common')
+          and body is distinct from v_last
+        group by body
+        order by bool_or(is_must) desc, random()
+        limit r.question_count - (v_last is not null)::int
+      ) picked
       order by random()
-      limit r.question_count - (v_last is not null)::int
     ) || case when v_last is null then '{}'::text[] else array[v_last] end,
     question_index = 0
   where id = r.id;

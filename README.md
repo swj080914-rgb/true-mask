@@ -114,11 +114,12 @@ node --experimental-strip-types design/export-icons.ts
 
 ## 질문 추가·수정
 
-질문은 `supabase/migrations/0001_true_mask.sql`의 **질문 데이터** 목록(`with seed (mode, body, is_last) as (values …`)이 전부입니다.
+질문은 `supabase/migrations/0001_true_mask.sql`의 **질문 데이터** 목록(`with seed (mode, body, is_last, is_must) as (values …`)이 전부입니다.
 
-1. 목록에 `('common', '나는 … 있다.', false),` 같은 줄을 추가·수정·삭제합니다.
+1. 목록에 `('common', '나는 … 있다.', false, false),` 같은 줄을 추가·수정·삭제합니다.
    - `mode`: `common`(모든 방), `mixed`(남녀가 섞인 방만), `male`(남자만 있는 방), `female`(여자만 있는 방)
    - 세 번째 값이 `true`면 매 판 마지막에 나오는 고정 질문입니다 (숫자 대신 “예”가 있었는지만 보여줌).
+   - 네 번째 값이 `true`면 그 모드의 게임에서 매 판 꼭 나오는 질문입니다 (순서는 랜덤).
 2. 파일 전체를 Supabase 대시보드 → **SQL Editor**에 붙여넣고 **Run** 합니다. 앱을 다시 배포할 필요는 없습니다.
 
 > ⚠️ **대시보드 Table Editor에서 질문을 직접 추가하지 마세요.** SQL을 다시 실행하면 목록에 없는 질문은 지워집니다.

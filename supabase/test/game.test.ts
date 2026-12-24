@@ -566,6 +566,28 @@ describe('게임 진행', () => {
     expect(asked.filter((q) => q === last)).toHaveLength(1);
   });
 
+  it('꼭 나오는 질문은 혼성 게임에 매번 한 번, 랜덤 자리에 나온다', async () => {
+    const { rows } = await db.query(`select body from truemask.questions where is_must and enabled and mode = 'mixed'`);
+    expect(rows).toHaveLength(1);
+    const must = rows[0].body;
+    const picked = async (genders: ('M' | 'F')[], count: number) => {
+      const { roomId, players } = await room(genders, 'mixed', count);
+      await rpc('tm_start', auth(players[0]));
+      const r = await db.query(`select questions from truemask.rooms where id = $1`, [roomId]);
+      return r.rows[0].questions as string[];
+    };
+    const places = new Set<number>();
+    for (let i = 0; i < 40; i++) {
+      const q = await picked(['M', 'F', 'F'], 5);
+      expect(q).toHaveLength(5);
+      expect(new Set(q).size).toBe(5);
+      expect(q.filter((x) => x === must)).toHaveLength(1);
+      places.add(q.indexOf(must));
+    }
+    expect([...places].sort()).toEqual([0, 1, 2, 3]); // 마지막 자리는 고정 질문
+    for (const g of ['M', 'F'] as const) expect(await picked([g, g, g], 8)).not.toContain(must);
+  });
+
   it('마지막 질문은 "예"가 몇 명인지 보내지 않는다 (있었는지만)', async () => {
     const { players } = await room(['M', 'M', 'F', 'F'], 'mixed', 5);
     let s = await rpc('tm_start', auth(players[0]));
