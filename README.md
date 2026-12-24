@@ -131,4 +131,4 @@ node --experimental-strip-types design/export-icons.ts
 - [x] 마스코트(웃는 흰 가면) → 앱 아이콘, 로딩 화면, 첫 화면
 - [ ] 개인정보처리방침 페이지 (성별 정보를 받으므로 스토어 심사에 필요)
 - [ ] `eas build` → `eas submit`으로 스토어 제출
-- [x] 방 만들기 남용 방지: 같은 IP에서 10분에 방 만들기 5번, 입장 시도 100번까지 (`truemask.rate_limited`). 버려진 방과 오래된 기록은 자동 정리 (`truemask.sweep`)
+- [x] 방 만들기 남용 방지: 같은 IP에서 10분에 방 만들기 30번, 입장 시도 300번까지 (학교처럼 같은 와이파이를 여럿이 쓰는 경우를 고려) (`truemask.rate_limited`). 버려진 방과 오래된 기록은 자동 정리 (`truemask.sweep`)

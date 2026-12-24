@@ -8,6 +8,10 @@ import { DEMO_LAST_AVAILABLE, DEMO_ROOM_ID, demoLastGame } from './demoLastGame'
 
 /** 접속 중 표시를 유지하고 상태를 맞추기 위해 이 간격으로 서버에 신호를 보낸다 */
 const HEARTBEAT_MS = 8000;
+/** 홈에서 연결이 끊겼을 때 이 간격으로 다시 확인한다 (방 안에서는 하트비트가 대신한다) */
+const RECONNECT_MS = 3000;
+/** 연결 확인용: 아무 자리도 아닌 id. 서버는 "직전 게임 없음"으로 답하고 아무것도 바꾸지 않는다 */
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 /** 앱이 꺼졌다 켜져도 원래 방으로 돌아가기 위해 폰에 저장해 두는 키 */
 const SESSION_KEY = 'truemask.session';
 /** 마지막으로 끝까지 한 게임의 내 자리 (참가자 id + 비밀 토큰). 방을 나간 뒤 직전 게임 결과를 다시 볼 때 쓴다 */
@@ -315,8 +319,47 @@ export function useGame(): Game {
   // 홈에 있을 때, 그리고 GOLD MASK를 사거나 켜고 끌 때 직전 게임 결과를 다시 받아온다
   const atHome = !restoring && !state;
   useEffect(() => {
-    if (atHome) void loadLast();
-  }, [atHome, lifetime, lifetimeOn, loadLast]);
+    if (atHome && connected) void loadLast();
+  }, [atHome, connected, lifetime, lifetimeOn, loadLast]);
+
+  // 홈에서 연결이 끊겼으면 돌아올 때까지 다시 확인한다 (안 그러면 "방 만들기"가 계속 눌리지 않는다).
+  // 인터넷 없이 앱을 켜서 원래 방으로 못 돌아간 경우엔, 연결되는 대로 그 방으로 복귀한다.
+  useEffect(() => {
+    if (!atHome || connected) return;
+    let stopped = false;
+    let checking = false;
+    const check = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const raw = await AsyncStorage.getItem(SESSION_KEY).catch(() => null);
+        const saved: Session | null = raw ? JSON.parse(raw) : null;
+        if (stopped) return;
+        if (!saved) {
+          await rpc('tm_last_game', { p_player: NOBODY, p_secret: NOBODY, p_lifetime: null }, { silent: true });
+          return;
+        }
+        const r = await rpc<RoomState>('tm_sync', { p_player: saved.playerId, p_secret: saved.secret }, { silent: true });
+        if (r.ok && !sessionRef.current) {
+          sessionRef.current = saved;
+          setPlayerId(saved.playerId);
+          applyState(r.data);
+          void claimLifetime();
+        }
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = setInterval(() => void check(), RECONNECT_MS);
+    const appState = AppState.addEventListener('change', (st) => {
+      if (st === 'active') void check();
+    });
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      appState.remove();
+    };
+  }, [atHome, connected, rpc, applyState]);
 
   const enter = (r: RpcResult<{ playerId: string; secret: string; state: RoomState; error?: string }>) => {
     if (!r.ok) return false;
