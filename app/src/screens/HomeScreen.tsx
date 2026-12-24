@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type Gender } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, Label, Segmented } from '../ui';
 import { Mascot, MaskIcon } from '../Mascot';
-import { COPY } from '../copy';
+import { COPY, PRIVACY_URL } from '../copy';
 import { GoldMask, GoldMaskHint, useGoldMaskToggle } from '../GoldMask';
 import { BottomSheet, PayPanel } from './PayPanel';
 
@@ -166,6 +166,9 @@ export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: ()
       {onShowGuide && (
         <Button testID="show-guide" kind="secondary" title={COPY.guideReopen} icon={<MaskIcon width={30} />} onPress={onShowGuide} />
       )}
+      <Pressable testID="privacy" accessibilityRole="link" style={s.privacy} onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => {})}>
+        <Text style={s.privacyText}>{COPY.ageNote} · <Text style={s.privacyLink}>{COPY.privacy}</Text></Text>
+      </Pressable>
     </View>
   );
 }
@@ -221,5 +224,8 @@ const s = StyleSheet.create({
   hint: { color: C.sub, fontSize: 12, marginTop: 10 },
   lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   lockIcon: { width: 14, height: 14 * (88 / 76) }, // lock.png 가로 76 / 세로 88
+  privacy: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  privacyText: { color: C.sub, fontSize: 13 },
+  privacyLink: { textDecorationLine: 'underline' },
   offline: { color: C.sub, textAlign: 'center' },
 });

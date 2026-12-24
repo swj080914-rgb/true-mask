@@ -11,7 +11,14 @@ export const PRICE = {
   lifetime: '₩4,900',
 };
 
+/** 개인정보처리방침 페이지 (app/public/privacy.html). 스토어에도 이 주소를 적는다 */
+export const PRIVACY_URL = 'https://true-mask-app.vercel.app/privacy';
+
 export const COPY = {
+  // ── 홈 맨 아래 ──
+  ageNote: '만 14세 이상 이용',
+  privacy: '개인정보처리방침',
+
   // ── 마지막 질문 ("오늘 게임하면서 거짓말한 적이 있다"): 숫자 대신 이 문구가 나와요 ──
   maskedDrumSub: '거짓말한 사람이 있을까?', // 큰 "두구두구…" 아래 작은 한 줄
   // 앞에 그림이 붙어요: "누군가는" 엔 두리번거리는 눈, "모두 솔직" 엔 웃는 가면. \n 은 줄바꿈
