@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Constants from 'expo-constants';
 import type { Game } from '../useGame';
 import { MAX_QUESTIONS, MIN_PLAYERS, MIN_QUESTIONS, type Gender } from '../protocol';
 import { Button, C, Card, Character, DISPLAY_FONT, Label, Segmented } from '../ui';
@@ -7,6 +8,13 @@ import { Mascot, MaskIcon } from '../Mascot';
 import { COPY, PRIVACY_URL } from '../copy';
 import { GoldMask, GoldMaskHint, useGoldMaskToggle } from '../GoldMask';
 import { BottomSheet, PayPanel } from './PayPanel';
+
+/** 폰에서는 방침이 외부 브라우저로 열리므로, 페이지의 X가 앱으로 돌아올 주소를 붙여 준다 (Expo Go는 exp://…) */
+function openPrivacy() {
+  const back = Constants.linkingUri?.startsWith('exp') ? Constants.linkingUri : 'truemask://';
+  const url = Platform.OS === 'web' ? PRIVACY_URL : `${PRIVACY_URL}?back=${encodeURIComponent(back)}`;
+  void Linking.openURL(url).catch(() => {});
+}
 
 const LOCK_IMG = require('../../assets/lock.png');
 
@@ -166,7 +174,7 @@ export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: ()
       {onShowGuide && (
         <Button testID="show-guide" kind="secondary" title={COPY.guideReopen} icon={<MaskIcon width={30} />} onPress={onShowGuide} />
       )}
-      <Pressable testID="privacy" accessibilityRole="link" style={s.privacy} onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => {})}>
+      <Pressable testID="privacy" accessibilityRole="link" style={s.privacy} onPress={openPrivacy}>
         <Text style={s.privacyText}>{COPY.ageNote} · <Text style={s.privacyLink}>{COPY.privacy}</Text></Text>
       </Pressable>
     </View>
