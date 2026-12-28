@@ -7,8 +7,8 @@ export type Phase = 'lobby' | 'voting' | 'reveal' | 'finished';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
-export const MIN_QUESTIONS = 5;
-export const MAX_QUESTIONS = 8;
+export const MIN_QUESTIONS = 7;
+export const MAX_QUESTIONS = 10;
 
 export interface PublicPlayer {
   id: string;

@@ -23,7 +23,7 @@ create table if not exists truemask.rooms (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
   mode text not null check (mode in ('mixed', 'male', 'female')),
-  question_count int not null check (question_count between 5 and 8),
+  question_count int not null check (question_count between 5 and 10),
   phase text not null default 'lobby' check (phase in ('lobby', 'voting', 'reveal', 'finished')),
   questions text[] not null default '{}',
   question_index int not null default 0,
@@ -52,6 +52,10 @@ alter table truemask.rooms drop column if exists premium;
 alter table truemask.rooms drop column if exists lifetime_on;
 alter table truemask.rooms drop column if exists picks;
 alter table truemask.rooms drop column if exists ad_pick;
+-- 고를 수 있는 질문 수는 7~10개 (tm_create_room · tm_update_settings 에서 제한).
+-- 5·6개는 범위를 바꾸기 전에 만들어진 방 때문에 테이블에서만 허용한다.
+alter table truemask.rooms drop constraint if exists rooms_question_count_check;
+alter table truemask.rooms add constraint rooms_question_count_check check (question_count between 5 and 10);
 
 -- 개별 투표. 결과 공개 순간 삭제되며, 어떤 API 로도 조회할 수 없다.
 create table if not exists truemask.votes (
@@ -749,7 +753,7 @@ begin
 
   insert into rooms (code, mode, question_count)
   values (new_code, case when p_mode in ('mixed', 'male', 'female') then p_mode else 'mixed' end,
-          least(8, greatest(5, coalesce(p_question_count, 5))))
+          least(10, greatest(7, coalesce(p_question_count, 7))))
   returning id into room_id;
   insert into players (room_id, nickname, gender) values (room_id, nick, p_gender) returning * into p;
   update rooms set host_id = p.id where id = room_id;
@@ -828,7 +832,7 @@ begin
   update rooms set
     mode = coalesce(p_mode, mode),
     question_count = case when p_question_count is null then question_count
-                          else least(8, greatest(5, p_question_count)) end
+                          else least(10, greatest(7, p_question_count)) end
   where id = r.id;
   perform bump(r.id);
   return state(r.id, p.id);

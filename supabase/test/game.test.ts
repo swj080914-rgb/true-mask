@@ -45,6 +45,8 @@ async function room(genders: ('M' | 'F')[], mode = 'mixed', count = 5) {
   const created = await rpc('tm_create_room', {
     p_nickname: 'p0', p_gender: genders[0], p_mode: mode, p_question_count: count,
   });
+  // 앱에서는 7개부터 고를 수 있지만, 테스트는 짧게 하려고 5개짜리 방을 쓴다
+  if (count < 7) await db.query('update truemask.rooms set question_count = $1 where id = $2', [count, created.state.roomId]);
   const players: P[] = [{ id: created.playerId, secret: created.secret, name: 'p0' }];
   for (let i = 1; i < genders.length; i++) {
     const j = await rpc('tm_join_room', { p_code: created.state.code, p_nickname: `p${i}`, p_gender: genders[i] });
@@ -648,14 +650,18 @@ describe('게임 진행', () => {
     }
   });
 
-  it('설정은 방장만, 질문 수는 5~8로 제한', async () => {
+  it('설정은 방장만, 질문 수는 7~10으로 제한', async () => {
     const { players } = await room(['M', 'F']);
     await expect(rpc('tm_update_settings', { ...auth(players[1]), p_mode: 'male' })).rejects.toThrow(/방장/);
     let s = await rpc('tm_update_settings', { ...auth(players[0]), p_question_count: 20 });
-    expect(s.questionCount).toBe(8);
+    expect(s.questionCount).toBe(10);
+    s = await rpc('tm_update_settings', { ...auth(players[0]), p_question_count: 5 });
+    expect(s.questionCount).toBe(7);
+    const made = await rpc('tm_create_room', { p_nickname: 'z', p_gender: 'M', p_mode: 'mixed', p_question_count: 5 });
+    expect(made.state.questionCount).toBe(7);
     s = await rpc('tm_update_settings', { ...auth(players[0]), p_mode: 'male' });
     expect(s.mode).toBe('male');
-    expect(s.questionCount).toBe(8);
+    expect(s.questionCount).toBe(7);
   });
 
   it('상태 변화마다 신호 버전이 올라간다 (Realtime 트리거)', async () => {

@@ -84,7 +84,7 @@ export function HomeScreen({ game, onShowGuide }: { game: Game; onShowGuide?: ()
   const [tab, setTab] = useState<'create' | 'join'>('create');
   const [nickname, setNickname] = useState('');
   const [gender, setGender] = useState<Gender | null>(null);
-  const [count, setCount] = useState(6);
+  const [count, setCount] = useState(MIN_QUESTIONS);
   const [code, setCode] = useState('');
 
   const ready = nickname.trim().length > 0 && gender !== null;
