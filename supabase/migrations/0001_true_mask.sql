@@ -1072,13 +1072,23 @@ begin
   update rooms set
     mode = v_mode,
     questions = array(
-      -- 꼭 나오는 질문을 먼저 넣고 나머지를 랜덤으로 채운 뒤, 전체 순서를 다시 섞는다
+      -- 꼭 나오는 질문을 먼저 넣고 나머지를 랜덤으로 채운 뒤, 전체 순서를 다시 섞는다.
+      -- 혼성 방의 나머지 자리: 섞인 방 전용 질문이 7·8개 판에 2개, 9·10개 판에 3개, 그 외는 모든 방 질문.
+      -- (한쪽 질문이 모자라면 다른 쪽에서 채운다)
       select body from (
-        select body from questions
-        where enabled and not is_last and mode in (v_mode, 'common')
-          and body is distinct from v_last
-        group by body
-        order by bool_or(is_must) desc, random()
+        select body from (
+          select body, bool_or(is_must) as must, bool_or(mode = 'mixed') as mixed_only,
+                 row_number() over (partition by bool_or(is_must), bool_or(mode = 'mixed') order by random()) as rn
+          from questions
+          where enabled and not is_last and mode in (v_mode, 'common')
+            and body is distinct from v_last
+          group by body
+        ) pool
+        order by must desc,
+                 case when not mixed_only then 1
+                      when rn <= case when r.question_count >= 9 then 3 else 2 end then 0
+                      else 2 end,
+                 random()
         limit r.question_count - (v_last is not null)::int
       ) picked
       order by random()

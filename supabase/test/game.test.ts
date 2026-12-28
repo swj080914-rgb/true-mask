@@ -607,6 +607,28 @@ describe('게임 진행', () => {
     for (const g of ['M', 'F'] as const) expect(await picked([g, g, g], 8)).not.toContain(must);
   });
 
+  it('혼성 방은 고정 질문 말고 섞인 방 질문이 7·8개 판에 2개, 9·10개 판에 3개 나온다', async () => {
+    const { rows } = await db.query(`select body, mode, is_must, is_last from truemask.questions where mode in ('mixed', 'common')`);
+    const info = new Map(rows.map((q) => [q.body, q]));
+    const seen = new Set<string>();
+    for (const [count, mixed] of [[7, 2], [8, 2], [9, 3], [10, 3]]) {
+      for (let i = 0; i < 12; i++) {
+        const { roomId, players } = await room(['M', 'F', 'F'], 'mixed', count);
+        await rpc('tm_start', auth(players[0]));
+        const r = await db.query(`select questions from truemask.rooms where id = $1`, [roomId]);
+        const q: string[] = r.rows[0].questions;
+        expect(new Set(q).size).toBe(count);
+        const rest = q.map((b) => info.get(b)!).filter((x) => !x.is_must && !x.is_last);
+        expect(rest).toHaveLength(count - 2);
+        expect(rest.filter((x) => x.mode === 'mixed')).toHaveLength(mixed);
+        expect(rest.filter((x) => x.mode === 'common')).toHaveLength(count - 2 - mixed);
+        rest.forEach((x) => seen.add(x.body));
+      }
+    }
+    // 특정 질문만 뽑히지 않고 전부 골고루 나온다
+    expect(seen.size).toBe(rows.filter((x) => !x.is_must && !x.is_last).length);
+  });
+
   it('마지막 질문은 "예"가 몇 명인지 보내지 않는다 (있었는지만)', async () => {
     const { players } = await room(['M', 'M', 'F', 'F'], 'mixed', 5);
     let s = await rpc('tm_start', auth(players[0]));
