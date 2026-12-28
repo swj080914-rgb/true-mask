@@ -17,7 +17,7 @@ const TRUTH: Truth[] = [
   { question: '나는 이 방에 있는 사람 중에 이상형이 있다.', yes: 2, genders: 'one' },
   { question: '나는 전 애인에게 미련이 남아 있다.', yes: 3, genders: 'both' },
   { question: '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.', yes: 1, genders: 'one', hidden: true },
-  { question: '나는 최근에 혼자 몰래 운 적이 있다.', yes: 6, genders: null },
+  { question: '나는 첫눈에 반한 적이 있다.', yes: 6, genders: null },
   { question: '나는 오늘 게임하면서 거짓말한 적이 있다.', yes: 1, genders: null, masked: true },
 ];
 const TOTAL = 6;

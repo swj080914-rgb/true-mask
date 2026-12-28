@@ -234,12 +234,7 @@ with seed (mode, body, is_last, is_must) as (values
   ('common', '나는 첫사랑을 아직 못 잊었다.', false, false),
   ('common', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.', false, false),
   ('common', '나는 전 애인에게 미련이 남아 있다.', false, false),
-  ('common', '나는 여기 있는 사람한테 서운한 적이 있다.', false, false),
   ('common', '나는 친구의 애인을 좋아한 적이 있다.', false, false),
-  ('common', '나는 남의 비밀을 다른 사람한테 말한 적이 있다.', false, false),
-  ('common', '나는 최근에 혼자 몰래 운 적이 있다.', false, false),
-  ('common', '나는 고맙다는 말을 끝내 못 한 사람이 있다.', false, false),
-  ('common', '나는 지금이라도 돌아가서 바꾸고 싶은 순간이 있다.', false, false),
   ('common', '나는 오늘 게임하면서 거짓말한 적이 있다.', true, false)
 ),
 added as (
