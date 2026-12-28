@@ -227,7 +227,9 @@ with seed (mode, body, is_last, is_must) as (values
   ('mixed', '나는 이 방에 좋아하는 사람이 있다.', false, true),
   ('mixed', '나는 지금 우리 중 한 명 이상에게 끌린다.', false, false),
   ('mixed', '나는 이 방에 있는 사람 중에 이상형이 있다.', false, false),
-  ('mixed', '나는 여기 있는 사람 중 한 명이랑 사귀어볼 수 있다.', false, false),
+  ('mixed', '이 방에 있는 사람과 사귀게 된다면, 꽤 잘 맞을 것 같은 사람이 있다.', false, false),
+  ('mixed', '이 방에 "얘랑 사귀면 매일 웃을 것 같다" 싶은 사람이 있다.', false, false),
+  ('mixed', '이 방에 "얘가 나한테 관심 있는 것처럼 느껴졌던 적이 있다" 싶은 사람이 있다.', false, false),
   -- 위의 "이 방에 좋아하는 사람"과는 다른 질문이다 (방 밖의 사람도 포함). 혼성에서 둘 다 나올 수 있다
   ('common', '나는 지금 좋아하는 사람이 있다.', false, false),
   ('common', '나는 첫눈에 반한 적이 있다.', false, false),
@@ -235,6 +237,10 @@ with seed (mode, body, is_last, is_must) as (values
   ('common', '나는 전 여자친구(전 남자친구)의 인스타를 몰래 훔쳐본 적이 있다.', false, false),
   ('common', '나는 전 애인에게 미련이 남아 있다.', false, false),
   ('common', '나는 친구의 애인을 좋아한 적이 있다.', false, false),
+  ('common', '이 방에 "얘는 진짜 괜찮아서 내 주변에 소개해주고 싶다" 싶은 사람이 있다.', false, false),
+  ('common', '이 방에서 "첫인상이 제일 좋았던 사람은 나일 것 같다"고 생각한다.', false, false),
+  ('common', '이 방에 있는 사람들 중, "내가 마음만 먹으면 제일 빨리 연애할 수 있다"고 생각한다.', false, false),
+  ('common', '이 방에서 "내가 제일 인기가 많을 것 같다"고 생각한다.', false, false),
   ('common', '나는 오늘 게임하면서 거짓말한 적이 있다.', true, false)
 ),
 added as (
